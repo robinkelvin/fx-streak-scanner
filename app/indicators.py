@@ -115,20 +115,37 @@ def support_resistance(candles, swing_highs, swing_lows, atr_val):
     return {"support": support, "resistance": resistance, "at_level": at_level}
 
 
-def detect_divergence(candles, rsi_vals, direction, swing_highs, swing_lows):
-    """Regular divergence against the streak.
-    Bearish streak -> look for BULLISH divergence (price lower low, RSI higher low).
-    Bullish streak -> look for BEARISH divergence (price higher high, RSI lower high)."""
+def detect_divergence(candles, rsi_vals, direction, swing_highs, swing_lows, lookback=8):
+    """Regular divergence of the CURRENT move against the last prior swing.
+
+    We compare the *current* extreme (the lowest low / highest high of the last
+    `lookback` weeks — i.e. the move you're actually looking at) with the most
+    recent confirmed swing *before* it. This avoids reporting a stale divergence
+    between two old pivots while price has since run far past both.
+
+    Bearish streak -> BULLISH divergence: current price makes a LOWER low than the
+      prior swing low, yet RSI holds a HIGHER low (selling losing force).
+    Bullish streak -> BEARISH divergence: mirror image.
+    """
+    n = len(candles)
+    if n < 5:
+        return None
+    recent = [i for i in range(max(0, n - lookback), n) if rsi_vals[i] is not None]
+    if not recent:
+        return None
+
     if direction == "bear":
-        pts = [i for i in swing_lows if rsi_vals[i] is not None][-2:]
-        if len(pts) == 2:
-            a, b = pts
+        b = min(recent, key=lambda i: candles[i]["l"])       # current low
+        prior = [i for i in swing_lows if i < b and rsi_vals[i] is not None]
+        if prior:
+            a = prior[-1]                                     # last swing low before it
             if candles[b]["l"] < candles[a]["l"] and rsi_vals[b] > rsi_vals[a]:
                 return "bullish"
     else:
-        pts = [i for i in swing_highs if rsi_vals[i] is not None][-2:]
-        if len(pts) == 2:
-            a, b = pts
+        b = max(recent, key=lambda i: candles[i]["h"])       # current high
+        prior = [i for i in swing_highs if i < b and rsi_vals[i] is not None]
+        if prior:
+            a = prior[-1]                                     # last swing high before it
             if candles[b]["h"] > candles[a]["h"] and rsi_vals[b] < rsi_vals[a]:
                 return "bearish"
     return None
