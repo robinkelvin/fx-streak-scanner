@@ -1,0 +1,22 @@
+# build outputs
+/dist/
+
+# bundled Python runtime (fetched per-platform at build/first-run)
+/runtime/
+
+# user data — live config is seeded from app/config.default.json; results are regenerated
+/data/
+
+# in-place update backups
+/app.bak/
+
+# python
+__pycache__/
+*.pyc
+
+# logs
+*.log
+scanner.log
+
+# macOS
+.DS_Store

@@ -1,0 +1,448 @@
+{
+  "_comment": "Auto-generated pair list = every currency pair Yahoo serves weekly data for (currencies only). Edit min_streak/port/etc freely. Restart server after editing.",
+  "pairs": [
+    {
+      "symbol": "EURGBP=X",
+      "name": "EUR/GBP"
+    },
+    {
+      "symbol": "EURAUD=X",
+      "name": "EUR/AUD"
+    },
+    {
+      "symbol": "EURNZD=X",
+      "name": "EUR/NZD"
+    },
+    {
+      "symbol": "EURUSD=X",
+      "name": "EUR/USD"
+    },
+    {
+      "symbol": "EURCAD=X",
+      "name": "EUR/CAD"
+    },
+    {
+      "symbol": "EURCHF=X",
+      "name": "EUR/CHF"
+    },
+    {
+      "symbol": "EURJPY=X",
+      "name": "EUR/JPY"
+    },
+    {
+      "symbol": "GBPAUD=X",
+      "name": "GBP/AUD"
+    },
+    {
+      "symbol": "GBPNZD=X",
+      "name": "GBP/NZD"
+    },
+    {
+      "symbol": "GBPUSD=X",
+      "name": "GBP/USD"
+    },
+    {
+      "symbol": "GBPCAD=X",
+      "name": "GBP/CAD"
+    },
+    {
+      "symbol": "GBPCHF=X",
+      "name": "GBP/CHF"
+    },
+    {
+      "symbol": "GBPJPY=X",
+      "name": "GBP/JPY"
+    },
+    {
+      "symbol": "AUDNZD=X",
+      "name": "AUD/NZD"
+    },
+    {
+      "symbol": "AUDUSD=X",
+      "name": "AUD/USD"
+    },
+    {
+      "symbol": "AUDCAD=X",
+      "name": "AUD/CAD"
+    },
+    {
+      "symbol": "AUDCHF=X",
+      "name": "AUD/CHF"
+    },
+    {
+      "symbol": "AUDJPY=X",
+      "name": "AUD/JPY"
+    },
+    {
+      "symbol": "NZDUSD=X",
+      "name": "NZD/USD"
+    },
+    {
+      "symbol": "NZDCAD=X",
+      "name": "NZD/CAD"
+    },
+    {
+      "symbol": "NZDCHF=X",
+      "name": "NZD/CHF"
+    },
+    {
+      "symbol": "NZDJPY=X",
+      "name": "NZD/JPY"
+    },
+    {
+      "symbol": "USDCAD=X",
+      "name": "USD/CAD"
+    },
+    {
+      "symbol": "USDCHF=X",
+      "name": "USD/CHF"
+    },
+    {
+      "symbol": "USDJPY=X",
+      "name": "USD/JPY"
+    },
+    {
+      "symbol": "CADCHF=X",
+      "name": "CAD/CHF"
+    },
+    {
+      "symbol": "CADJPY=X",
+      "name": "CAD/JPY"
+    },
+    {
+      "symbol": "CHFJPY=X",
+      "name": "CHF/JPY"
+    },
+    {
+      "symbol": "USDNOK=X",
+      "name": "USD/NOK"
+    },
+    {
+      "symbol": "EURNOK=X",
+      "name": "EUR/NOK"
+    },
+    {
+      "symbol": "GBPNOK=X",
+      "name": "GBP/NOK"
+    },
+    {
+      "symbol": "AUDNOK=X",
+      "name": "AUD/NOK"
+    },
+    {
+      "symbol": "USDSEK=X",
+      "name": "USD/SEK"
+    },
+    {
+      "symbol": "EURSEK=X",
+      "name": "EUR/SEK"
+    },
+    {
+      "symbol": "GBPSEK=X",
+      "name": "GBP/SEK"
+    },
+    {
+      "symbol": "AUDSEK=X",
+      "name": "AUD/SEK"
+    },
+    {
+      "symbol": "USDDKK=X",
+      "name": "USD/DKK"
+    },
+    {
+      "symbol": "EURDKK=X",
+      "name": "EUR/DKK"
+    },
+    {
+      "symbol": "GBPDKK=X",
+      "name": "GBP/DKK"
+    },
+    {
+      "symbol": "AUDDKK=X",
+      "name": "AUD/DKK"
+    },
+    {
+      "symbol": "USDSGD=X",
+      "name": "USD/SGD"
+    },
+    {
+      "symbol": "EURSGD=X",
+      "name": "EUR/SGD"
+    },
+    {
+      "symbol": "GBPSGD=X",
+      "name": "GBP/SGD"
+    },
+    {
+      "symbol": "AUDSGD=X",
+      "name": "AUD/SGD"
+    },
+    {
+      "symbol": "USDHKD=X",
+      "name": "USD/HKD"
+    },
+    {
+      "symbol": "EURHKD=X",
+      "name": "EUR/HKD"
+    },
+    {
+      "symbol": "GBPHKD=X",
+      "name": "GBP/HKD"
+    },
+    {
+      "symbol": "AUDHKD=X",
+      "name": "AUD/HKD"
+    },
+    {
+      "symbol": "USDMXN=X",
+      "name": "USD/MXN"
+    },
+    {
+      "symbol": "EURMXN=X",
+      "name": "EUR/MXN"
+    },
+    {
+      "symbol": "GBPMXN=X",
+      "name": "GBP/MXN"
+    },
+    {
+      "symbol": "AUDMXN=X",
+      "name": "AUD/MXN"
+    },
+    {
+      "symbol": "USDZAR=X",
+      "name": "USD/ZAR"
+    },
+    {
+      "symbol": "EURZAR=X",
+      "name": "EUR/ZAR"
+    },
+    {
+      "symbol": "GBPZAR=X",
+      "name": "GBP/ZAR"
+    },
+    {
+      "symbol": "AUDZAR=X",
+      "name": "AUD/ZAR"
+    },
+    {
+      "symbol": "USDTRY=X",
+      "name": "USD/TRY"
+    },
+    {
+      "symbol": "EURTRY=X",
+      "name": "EUR/TRY"
+    },
+    {
+      "symbol": "GBPTRY=X",
+      "name": "GBP/TRY"
+    },
+    {
+      "symbol": "USDPLN=X",
+      "name": "USD/PLN"
+    },
+    {
+      "symbol": "EURPLN=X",
+      "name": "EUR/PLN"
+    },
+    {
+      "symbol": "GBPPLN=X",
+      "name": "GBP/PLN"
+    },
+    {
+      "symbol": "AUDPLN=X",
+      "name": "AUD/PLN"
+    },
+    {
+      "symbol": "USDHUF=X",
+      "name": "USD/HUF"
+    },
+    {
+      "symbol": "EURHUF=X",
+      "name": "EUR/HUF"
+    },
+    {
+      "symbol": "GBPHUF=X",
+      "name": "GBP/HUF"
+    },
+    {
+      "symbol": "AUDHUF=X",
+      "name": "AUD/HUF"
+    },
+    {
+      "symbol": "USDCZK=X",
+      "name": "USD/CZK"
+    },
+    {
+      "symbol": "EURCZK=X",
+      "name": "EUR/CZK"
+    },
+    {
+      "symbol": "GBPCZK=X",
+      "name": "GBP/CZK"
+    },
+    {
+      "symbol": "AUDCZK=X",
+      "name": "AUD/CZK"
+    },
+    {
+      "symbol": "USDINR=X",
+      "name": "USD/INR"
+    },
+    {
+      "symbol": "EURINR=X",
+      "name": "EUR/INR"
+    },
+    {
+      "symbol": "GBPINR=X",
+      "name": "GBP/INR"
+    },
+    {
+      "symbol": "AUDINR=X",
+      "name": "AUD/INR"
+    },
+    {
+      "symbol": "USDTHB=X",
+      "name": "USD/THB"
+    },
+    {
+      "symbol": "EURTHB=X",
+      "name": "EUR/THB"
+    },
+    {
+      "symbol": "GBPTHB=X",
+      "name": "GBP/THB"
+    },
+    {
+      "symbol": "AUDTHB=X",
+      "name": "AUD/THB"
+    },
+    {
+      "symbol": "USDKRW=X",
+      "name": "USD/KRW"
+    },
+    {
+      "symbol": "EURKRW=X",
+      "name": "EUR/KRW"
+    },
+    {
+      "symbol": "GBPKRW=X",
+      "name": "GBP/KRW"
+    },
+    {
+      "symbol": "AUDKRW=X",
+      "name": "AUD/KRW"
+    },
+    {
+      "symbol": "USDILS=X",
+      "name": "USD/ILS"
+    },
+    {
+      "symbol": "EURILS=X",
+      "name": "EUR/ILS"
+    },
+    {
+      "symbol": "GBPILS=X",
+      "name": "GBP/ILS"
+    },
+    {
+      "symbol": "AUDILS=X",
+      "name": "AUD/ILS"
+    },
+    {
+      "symbol": "USDBRL=X",
+      "name": "USD/BRL"
+    },
+    {
+      "symbol": "EURBRL=X",
+      "name": "EUR/BRL"
+    },
+    {
+      "symbol": "GBPBRL=X",
+      "name": "GBP/BRL"
+    },
+    {
+      "symbol": "AUDBRL=X",
+      "name": "AUD/BRL"
+    },
+    {
+      "symbol": "USDCLP=X",
+      "name": "USD/CLP"
+    },
+    {
+      "symbol": "EURCLP=X",
+      "name": "EUR/CLP"
+    },
+    {
+      "symbol": "GBPCLP=X",
+      "name": "GBP/CLP"
+    },
+    {
+      "symbol": "USDTWD=X",
+      "name": "USD/TWD"
+    },
+    {
+      "symbol": "EURTWD=X",
+      "name": "EUR/TWD"
+    },
+    {
+      "symbol": "GBPTWD=X",
+      "name": "GBP/TWD"
+    },
+    {
+      "symbol": "AUDTWD=X",
+      "name": "AUD/TWD"
+    },
+    {
+      "symbol": "USDPHP=X",
+      "name": "USD/PHP"
+    },
+    {
+      "symbol": "EURPHP=X",
+      "name": "EUR/PHP"
+    },
+    {
+      "symbol": "GBPPHP=X",
+      "name": "GBP/PHP"
+    },
+    {
+      "symbol": "USDIDR=X",
+      "name": "USD/IDR"
+    },
+    {
+      "symbol": "EURIDR=X",
+      "name": "EUR/IDR"
+    },
+    {
+      "symbol": "GBPIDR=X",
+      "name": "GBP/IDR"
+    },
+    {
+      "symbol": "AUDIDR=X",
+      "name": "AUD/IDR"
+    }
+  ],
+  "min_streak": 3,
+
+  "_doji_note": "A weekly candle whose body (|close-open|) is smaller than this fraction of its range (high-low) is a doji: too flat to call bull/bear, so it breaks a streak. 0.1 = 10%. Set 0 to turn the filter off.",
+  "doji_body_pct": 0.1,
+
+  "_focus_note": "Pairs you watch closest — shown first with a star, in any filter. Edit freely.",
+  "focus": [
+    "EURUSD=X",
+    "GBPUSD=X",
+    "USDJPY=X",
+    "GBPJPY=X",
+    "AUDUSD=X",
+    "USDCAD=X",
+    "EURJPY=X",
+    "USDCHF=X"
+  ],
+
+  "_filter_note": "Which group the dashboard shows on load: major | cross | exotic | all",
+  "default_filter": "major",
+
+  "history_range": "2y",
+  "rescan_hours": 6,
+  "port": 8777
+}

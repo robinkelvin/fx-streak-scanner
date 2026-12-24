@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FX Weekly Streak Scanner</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#141924; --panel2:#1b2230; --line:#232c3d;
+    --txt:#e6edf6; --mut:#8a97ad; --bull:#26c281; --bear:#ff5c6c;
+    --gold:#f5b942; --accent:#4c8dff; --amber:#e0a63a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{padding:18px 26px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  h1{font-size:18px;margin:0;letter-spacing:.3px}
+  .sub{color:var(--mut);font-size:12.5px}
+  .spacer{flex:1}
+  button{background:var(--accent);color:#fff;border:0;border-radius:8px;
+    padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.5;cursor:wait}
+  .wrap{padding:20px 26px;max-width:1180px;margin:0 auto}
+  .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .fbtn{background:var(--panel);color:var(--mut);border:1px solid var(--line);
+    border-radius:20px;padding:7px 15px;font-size:13px;font-weight:600;cursor:pointer}
+  .fbtn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .fbtn .n{opacity:.7;font-weight:500;margin-left:5px}
+  .meta{color:var(--mut);font-size:12.5px;margin-left:auto}
+  .empty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;
+    padding:34px;text-align:center;color:var(--mut)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:14px 16px;display:flex;flex-direction:column;gap:9px;cursor:pointer;
+    transition:border-color .12s}
+  .card:hover{border-color:var(--accent)}
+  .card.bear{border-left:4px solid var(--bear)}
+  .card.bull{border-left:4px solid var(--bull)}
+  .top{display:flex;align-items:center;gap:8px}
+  .pair{font-size:18px;font-weight:700}
+  .star{color:var(--gold);font-size:14px}
+  .tag{margin-left:auto;font-size:10.5px;color:var(--mut);text-transform:uppercase;
+    letter-spacing:.5px;border:1px solid var(--line);border-radius:6px;padding:2px 7px}
+  .dir{display:flex;align-items:center;gap:8px}
+  .badge{font-size:12px;font-weight:800;padding:3px 10px;border-radius:20px}
+  .badge.bear{background:rgba(255,92,108,.15);color:var(--bear)}
+  .badge.bull{background:rgba(38,194,129,.15);color:var(--bull)}
+  .weeks{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+  .weeks small{font-size:11px;font-weight:600;color:var(--mut)}
+  .score{margin-left:auto;display:flex;align-items:baseline;gap:5px;
+    padding:3px 10px;border-radius:8px;font-weight:800;font-variant-numeric:tabular-nums}
+  .score small{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+  .score.prime{background:rgba(245,185,66,.18);color:var(--gold)}
+  .score.strong{background:rgba(38,194,129,.16);color:var(--bull)}
+  .score.moderate{background:rgba(224,166,58,.15);color:var(--amber)}
+  .score.weak{background:var(--panel2);color:var(--mut)}
+  svg{width:100%;height:100%;display:block;background:var(--panel2);border-radius:8px}
+  .mini{height:76px}
+  .mini svg,.mbig svg{height:100%}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:11px;padding:2px 8px;border-radius:12px;background:var(--panel2);
+    color:var(--mut);border:1px solid var(--line)}
+  .chip.hot{color:var(--bear);border-color:rgba(255,92,108,.4)}
+  .chip.cool{color:var(--bull);border-color:rgba(38,194,129,.4)}
+  .chip.div{color:var(--gold);border-color:rgba(245,185,66,.4)}
+  .dates{font-size:11.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .watch{margin-top:28px}
+  .watch h2{font-size:14px;color:var(--mut);font-weight:600;margin:0 0 10px}
+  .wchips{display:flex;flex-wrap:wrap;gap:8px}
+  .wchip{background:var(--panel);border:1px solid var(--line);border-radius:20px;
+    padding:6px 13px;font-size:12.5px;color:var(--mut)}
+  .wchip b{color:var(--txt)}
+  .wchip .s{color:var(--gold)}
+  .err{color:var(--bear);font-size:12px;margin-top:14px}
+  .legend{font-size:11.5px;color:var(--mut);margin-top:18px;max-width:820px}
+
+  /* modal */
+  .overlay{position:fixed;inset:0;background:rgba(5,7,11,.72);display:none;
+    align-items:flex-start;justify-content:center;padding:40px 16px;z-index:50;overflow:auto}
+  .overlay.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    width:100%;max-width:720px;padding:22px 24px}
+  .mhead{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+  .mhead .pair{font-size:22px}
+  .close{margin-left:auto;background:var(--panel2);color:var(--mut);border-radius:8px;
+    padding:6px 12px;font-size:13px}
+  .mbig{height:240px;margin:14px 0}
+  .read{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+  .stat{background:var(--panel2);border-radius:10px;padding:10px 12px}
+  .stat .k{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+  .stat .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+  .brk{margin-top:6px}
+  .brk h3{font-size:12px;color:var(--mut);font-weight:600;margin:0 0 8px}
+  .brow{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:12px}
+  .brow .lbl{width:160px;color:var(--mut)}
+  .track{flex:1;display:block;height:9px;background:#0f1420;border:1px solid var(--line);
+    border-radius:5px;overflow:hidden}
+  .fill{display:block;height:100%;
+    background:linear-gradient(90deg,#4c8dff,#6fb0ff);border-radius:5px}
+  .brow .pts{width:52px;text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>
+  <h1>📈 FX Weekly Streak Scanner</h1>
+  <span class="sub" id="rule"></span>
+  <span class="spacer"></span>
+  <button id="rescan" onclick="rescan()">Rescan now · 重新扫描</button>
+</header>
+
+<div class="wrap">
+  <div class="bar">
+    <div class="filters" id="filters"></div>
+    <span class="meta" id="meta">Loading…</span>
+  </div>
+
+  <div id="flagged" class="grid"></div>
+
+  <div class="watch" id="watchWrap" style="display:none">
+    <h2 id="watchTitle"></h2>
+    <div class="wchips" id="watch"></div>
+  </div>
+
+  <div class="err" id="errs"></div>
+  <div class="legend">
+    A pair is flagged when its last <b>N or more closed</b> weekly candles are all the
+    same colour (bullish = close&gt;open, bearish = close&lt;open). A near-flat week — a
+    <b>doji</b>, body smaller than the guard % of its range — breaks the streak instead of
+    being guessed. The still-forming week is ignored (grey candle = this week so far).
+    The <b>score (0–100)</b> rates how
+    ripe the reversal looks — momentum exhaustion (RSI), overextension, fading thrust
+    (MACD), streak length, structure (support/resistance) and divergence. Click any card
+    for the full chart and breakdown. Not financial advice.
+  </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+let DATA = null;
+let FILTER = null;
+const CATS = [
+  {key:"major",  label:"Majors"},
+  {key:"cross",  label:"Crosses"},
+  {key:"exotic", label:"Exotics"},
+  {key:"all",    label:"All"},
+];
+const SCORE_MAX = {rsi:25, stretch:20, macd_fade:15, streak:15, structure:15, divergence:10};
+const SCORE_LBL = {rsi:"Momentum exhaustion (RSI)", stretch:"Overextension (ATR)",
+  macd_fade:"Fading thrust (MACD)", streak:"Streak length",
+  structure:"At structure level", divergence:"Momentum divergence"};
+
+function candleSVG(candles, cur, h, swingHi, swingLo, levels){
+  const all = cur ? candles.concat([cur]) : candles.slice();
+  const W=400, pad=10;
+  // scale to the candles only, so price action stays readable; S/R lines that fall
+  // outside this window are omitted here (their exact values are in the stats grid).
+  const lo = Math.min(...all.map(c=>c.l));
+  const hi = Math.max(...all.map(c=>c.h));
+  const y = v => h-pad - (v-lo)/(hi-lo||1)*(h-2*pad);
+  const n = all.length, cw = (W-2*pad)/Math.max(n,1);
+  let s = `<svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none">`;
+  (levels||[]).forEach(L=>{ if(L.v!=null && L.v>=lo && L.v<=hi){
+    s += `<line x1="0" y1="${y(L.v)}" x2="${W}" y2="${y(L.v)}" stroke="${L.col}"
+          stroke-width="1" stroke-dasharray="5 4" opacity="0.7"/>`; }});
+  all.forEach((c,i)=>{
+    const x = pad + cw*i + cw/2;
+    const up = c.c>=c.o;
+    const col = (cur && i===n-1) ? "#5a6678" : (up?"#26c281":"#ff5c6c");
+    const o=y(c.o),cl=y(c.c),ht=y(c.h),l=y(c.l);
+    const bt=Math.min(o,cl), bb=Math.max(o,cl);
+    s += `<line x1="${x}" y1="${ht}" x2="${x}" y2="${l}" stroke="${col}" stroke-width="1.4"/>`;
+    s += `<rect x="${x-cw*0.28}" y="${bt}" width="${cw*0.56}"
+          height="${Math.max(bb-bt,1.4)}" rx="1" fill="${col}"/>`;
+  });
+  (swingHi||[]).forEach(i=>{ const x=pad+cw*i+cw/2;
+    s += `<circle cx="${x}" cy="${y(candles[i].h)-5}" r="2.4" fill="#ff5c6c"/>`; });
+  (swingLo||[]).forEach(i=>{ const x=pad+cw*i+cw/2;
+    s += `<circle cx="${x}" cy="${y(candles[i].l)+5}" r="2.4" fill="#26c281"/>`; });
+  s += `</svg>`;
+  return s;
+}
+
+function scoreClass(lbl){ return lbl; }
+
+function chips(p){
+  const ta=p.ta, out=[];
+  if(ta.rsi!=null){
+    const cls = ta.rsi>=70?"hot":(ta.rsi<=30?"cool":"");
+    out.push(`<span class="chip ${cls}">RSI ${ta.rsi}</span>`);
+  }
+  const want = p.direction==='bear'?'support':'resistance';
+  if(ta.structure.at_level===want)
+    out.push(`<span class="chip ${p.direction==='bear'?'cool':'hot'}">at ${want}</span>`);
+  if(ta.divergence)
+    out.push(`<span class="chip div">⚡ ${ta.divergence} div</span>`);
+  if(ta.macd_fading) out.push(`<span class="chip">MACD fading</span>`);
+  return out.join("");
+}
+
+function card(p){
+  const sc=p.ta.score;
+  return `<div class="card ${p.direction}" onclick="openModal('${p.symbol}')">
+    <div class="top">
+      ${p.focus?'<span class="star">★</span>':''}
+      <span class="pair">${p.name}</span>
+      <span class="tag">${p.category}</span>
+    </div>
+    <div class="dir">
+      <span class="badge ${p.direction}">${p.direction==='bear'?'BEARISH ▼':'BULLISH ▲'}</span>
+      <span class="weeks">${p.streak_len}<small> wks</small></span>
+      <span class="score ${sc.label}">${sc.total}<small>${sc.label}</small></span>
+    </div>
+    <div class="mini">${candleSVG(p.candles, p.current_week, 76)}</div>
+    <div class="chips">${chips(p)}</div>
+    <div class="dates">${p.start_date} → ${p.end_date}</div>
+  </div>`;
+}
+
+function fmt(v){ if(v==null) return "–"; const a=Math.abs(v);
+  const d = a>=1000?1:(a>=100?3:(a>=10?4:5)); return v.toFixed(d); }
+
+function openModal(sym){
+  const p = DATA.flagged.find(x=>x.symbol===sym);
+  if(!p) return;
+  const ta=p.ta, sc=ta.score, st=ta.structure;
+  const levels=[{v:st.support,col:"#26c281"},{v:st.resistance,col:"#ff5c6c"}];
+  const brk = Object.keys(SCORE_MAX).map(k=>{
+    const val=sc.components[k]||0, max=SCORE_MAX[k];
+    return `<div class="brow"><span class="lbl">${SCORE_LBL[k]}</span>
+      <span class="track"><span class="fill" style="width:${val/max*100}%"></span></span>
+      <span class="pts">${val}/${max}</span></div>`;
+  }).join("");
+  document.getElementById("modal").innerHTML = `
+    <div class="mhead">
+      ${p.focus?'<span class="star">★</span>':''}
+      <span class="pair">${p.name}</span>
+      <span class="badge ${p.direction}">${p.direction==='bear'?'BEARISH ▼':'BULLISH ▲'}</span>
+      <span class="score ${sc.label}">${sc.total}<small>${sc.label}</small></span>
+      <button class="close" onclick="closeModal()">Close ✕</button>
+    </div>
+    <div class="dates">${p.streak_len} closed weeks · ${p.start_date} → ${p.end_date}
+      · reversal bias: <b>${p.direction==='bear'?'LONG':'SHORT'}</b></div>
+    <div class="mbig">${candleSVG(ta.chart.candles, p.current_week, 240,
+        ta.chart.swing_highs, ta.chart.swing_lows, levels)}</div>
+    <div class="read">
+      <div class="stat"><div class="k">RSI (14w)</div><div class="v">${ta.rsi??'–'}</div></div>
+      <div class="stat"><div class="k">Stretch vs 20EMA</div>
+        <div class="v">${ta.stretch_pct!=null?(ta.stretch_pct>0?'+':'')+ta.stretch_pct+'%':'–'}</div></div>
+      <div class="stat"><div class="k">MACD hist</div>
+        <div class="v">${ta.macd_fading?'fading':'—'}</div></div>
+      <div class="stat"><div class="k">Divergence</div>
+        <div class="v">${ta.divergence?ta.divergence:'—'}</div></div>
+      <div class="stat"><div class="k">Support</div><div class="v">${fmt(st.support)}</div></div>
+      <div class="stat"><div class="k">Resistance</div><div class="v">${fmt(st.resistance)}</div></div>
+      <div class="stat"><div class="k">At level</div><div class="v">${st.at_level||'—'}</div></div>
+      <div class="stat"><div class="k">ATR (14w)</div><div class="v">${fmt(ta.atr)}</div></div>
+    </div>
+    <div class="brk"><h3>Reversal score breakdown</h3>${brk}</div>`;
+  document.getElementById("overlay").classList.add("open");
+}
+function closeModal(){ document.getElementById("overlay").classList.remove("open"); }
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+
+function pass(item){ return FILTER==="all" || item.category===FILTER; }
+
+function render(){
+  const data = DATA;
+  const dj = data.doji_body_pct ? ` · doji guard ${Math.round(data.doji_body_pct*100)}%` : "";
+  document.getElementById("rule").textContent =
+    `≥ ${data.min_streak} consecutive closed weekly candles${dj} · ranked by reversal score`;
+  const fc = {}; CATS.forEach(c=>fc[c.key]=0);
+  data.flagged.forEach(p=>{ fc[p.category]++; fc.all++; });
+  document.getElementById("filters").innerHTML = CATS.map(c=>
+    `<button class="fbtn ${FILTER===c.key?'active':''}" onclick="setFilter('${c.key}')">
+       ${c.label}<span class="n">${fc[c.key]||0}</span></button>`).join("");
+
+  const shown = data.flagged.filter(pass);
+  document.getElementById("meta").textContent =
+    `${data.generated_at||'—'} · ${shown.length} shown`;
+  document.getElementById("flagged").innerHTML = shown.length
+    ? shown.map(card).join("")
+    : `<div class="empty">No ${FILTER==='all'?'':FILTER+' '}pairs in a
+       ${data.min_streak}+ week streak right now.<br>
+       New streaks appear after each weekly close.</div>`;
+
+  const w = (data.watchlist||[]).filter(pass);
+  const ww = document.getElementById("watchWrap");
+  if(w.length){
+    ww.style.display="block";
+    document.getElementById("watchTitle").textContent =
+      `Watchlist · 观察名单 — ${data.min_streak-1} weeks in, one week from triggering`;
+    document.getElementById("watch").innerHTML = w.map(x=>
+      `<span class="wchip">${x.focus?'<span class="s">★</span> ':''}<b>${x.name}</b>
+       — ${x.run_len}-week ${x.direction} run</span>`).join("");
+  } else ww.style.display="none";
+
+  document.getElementById("errs").innerHTML = (data.errors&&data.errors.length)
+    ? "Fetch issues: " + data.errors.map(e=>e.name).join(", ") : "";
+}
+
+function setFilter(k){ FILTER=k; render(); }
+
+async function load(url){
+  const r = await fetch(url);
+  DATA = await r.json();
+  if(FILTER===null) FILTER = DATA.default_filter || "major";
+  render();
+}
+async function rescan(){
+  const b=document.getElementById("rescan");
+  b.disabled=true; b.textContent="Scanning… 扫描中";
+  try{ await load("/api/scan"); }
+  finally{ b.disabled=false; b.textContent="Rescan now · 重新扫描"; }
+}
+load("/api/results");
+</script>
+</body>
+</html>

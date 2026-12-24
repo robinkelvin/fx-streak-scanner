@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""
+Always-on web server for the FX Weekly Streak Scanner.
+Pure stdlib. Serves the dashboard and auto-rescans on a schedule.
+
+  python3 server.py        -> http://localhost:8777
+
+Endpoints:
+  /                -> dashboard
+  /api/results     -> latest scan results (JSON, from cache)
+  /api/scan        -> force a fresh scan now, then return results (JSON)
+"""
+
+import json
+import os
+import threading
+import time
+import http.server
+import socketserver
+
+import scanner
+import paths
+
+cfg = scanner.load_config()
+PORT = cfg.get("port", 8777)
+RESCAN_SECONDS = int(cfg.get("rescan_hours", 6) * 3600)
+
+_lock = threading.Lock()
+_scanning = False
+
+
+def do_scan():
+    global _scanning
+    with _lock:
+        if _scanning:
+            return
+        _scanning = True
+    try:
+        print("[scan] starting...")
+        out = scanner.scan()
+        print(f"[scan] done: {len(out['flagged'])} flagged, "
+              f"{len(out['watchlist'])} on watchlist.")
+    except Exception as e:  # noqa: BLE001
+        print(f"[scan] failed: {e}")
+    finally:
+        with _lock:
+            _scanning = False
+
+
+def background_loop():
+    while True:
+        time.sleep(RESCAN_SECONDS)
+        do_scan()
+
+
+def read_results():
+    path = scanner.RESULTS_PATH
+    if not os.path.exists(path):
+        return {"generated_at": None, "flagged": [], "watchlist": [], "errors": [],
+                "min_streak": cfg.get("min_streak", 3),
+                "default_filter": cfg.get("default_filter", "major"),
+                "doji_body_pct": cfg.get("doji_body_pct", 0.0)}
+    with open(path) as f:
+        return json.load(f)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def _send(self, code, body, ctype="application/json"):
+        data = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path in ("/", "/index.html"):
+            with open(paths.DASHBOARD_PATH, "rb") as f:
+                self._send(200, f.read(), "text/html; charset=utf-8")
+        elif self.path.startswith("/api/version"):
+            self._send(200, json.dumps({"version": paths.version()}))
+        elif self.path.startswith("/api/results"):
+            self._send(200, json.dumps(read_results()))
+        elif self.path.startswith("/api/scan"):
+            do_scan()
+            self._send(200, json.dumps(read_results()))
+        else:
+            self._send(404, json.dumps({"error": "not found"}))
+
+    def log_message(self, *args):
+        pass  # quiet
+
+
+def main():
+    # First scan on startup only if we have no cached results yet.
+    if not os.path.exists(scanner.RESULTS_PATH):
+        threading.Thread(target=do_scan, daemon=True).start()
+    threading.Thread(target=background_loop, daemon=True).start()
+
+    socketserver.TCPServer.allow_reuse_address = True
+    with socketserver.ThreadingTCPServer(("0.0.0.0", PORT), Handler) as httpd:
+        print(f"FX Streak Scanner v{paths.version()} running -> http://localhost:{PORT}")
+        print(f"Auto-rescan every {cfg.get('rescan_hours', 6)}h. Ctrl-C to stop.")
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\nbye")
+
+
+if __name__ == "__main__":
+    main()
