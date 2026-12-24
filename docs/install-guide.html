@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FX Streak Scanner — Install &amp; Launch Guide</title>
+<style>
+  @page { size: A4; margin: 11mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.42 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         color: #1a2230; margin: 0; }
+  h1 { font-size: 23pt; margin: 0 0 2pt; letter-spacing: .2px; }
+  .tag { color: #5b6880; font-size: 11pt; margin: 0 0 14pt; }
+  h2 { font-size: 13.5pt; margin: 13pt 0 6pt; padding-bottom: 4pt;
+       border-bottom: 2px solid #e5eaf2; color: #0d1117; }
+  h2 .ic { margin-right: 7px; }
+  h3 { font-size: 11.5pt; margin: 13pt 0 4pt; color: #243; }
+  p { margin: 5pt 0; }
+  a { color: #2f6fe0; text-decoration: none; word-break: break-all; }
+  ol, ul { margin: 5pt 0 5pt 0; padding-left: 20pt; }
+  li { margin: 3pt 0; }
+  code { background: #eef2f8; border: 1px solid #dce3ee; border-radius: 4px;
+         padding: 1px 5px; font: 10pt "SF Mono", Menlo, Consolas, monospace; }
+  .lead { background: #f4f8ff; border: 1px solid #d8e6ff; border-radius: 10px;
+          padding: 9pt 13pt; margin: 6pt 0 2pt; }
+  .lead b { color: #0d1117; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14pt; }
+  .card { border: 1px solid #e2e8f2; border-radius: 10px; padding: 11pt 13pt; }
+  .card.win { border-top: 4px solid #2f6fe0; }
+  .card.mac { border-top: 4px solid #8a5cf6; }
+  .pill { display: inline-block; background: #0d1117; color: #fff; font-size: 8.5pt;
+          font-weight: 700; letter-spacing: .5px; text-transform: uppercase;
+          padding: 2px 8px; border-radius: 20px; margin-bottom: 6pt; }
+  .note { background: #fff8e8; border: 1px solid #f0dca6; border-radius: 8px;
+          padding: 8pt 11pt; margin: 8pt 0; font-size: 10pt; }
+  .tip  { background: #effaf2; border: 1px solid #bfe6cc; border-radius: 8px;
+          padding: 8pt 11pt; margin: 8pt 0; font-size: 10pt; }
+  .url { font-size: 10.5pt; }
+  .url b { color: #0d1117; }
+  table { width: 100%; border-collapse: collapse; margin: 6pt 0; font-size: 10pt; }
+  td, th { border: 1px solid #e2e8f2; padding: 5pt 8pt; text-align: left; vertical-align: top; }
+  th { background: #f4f7fc; }
+  .foot { margin-top: 11pt; padding-top: 7pt; border-top: 1px solid #e5eaf2;
+          color: #8a97ad; font-size: 9pt; }
+  .kbd { background:#f4f7fc;border:1px solid #d7deea;border-bottom-width:2px;border-radius:4px;
+         padding:0 5px;font-size:9.5pt; }
+</style>
+</head>
+<body>
+
+  <h1>📈 FX Streak Scanner</h1>
+  <p class="tag">Install &amp; launch guide — Windows and macOS · v1.1.0</p>
+
+  <div class="lead">
+    A free tool that scans <b>every currency pair on the weekly chart</b> and flags the ones
+    on a run of <b>3+ same-direction weekly candles</b> — your reversal shortlist for the week.
+    It runs as a small dashboard in your web browser, entirely on your own computer.
+    <b>No account, no API key, no cost.</b>
+  </div>
+
+  <h2><span class="ic">⬇️</span>Download</h2>
+  <p class="url">Everything lives here — open this link and download the file for your system:</p>
+  <p class="url"><b>Releases:</b> <a href="https://github.com/robinkelvin/fx-streak-scanner/releases/latest">https://github.com/robinkelvin/fx-streak-scanner/releases/latest</a></p>
+  <p class="url"><b>Project page:</b> <a href="https://github.com/robinkelvin/fx-streak-scanner">https://github.com/robinkelvin/fx-streak-scanner</a></p>
+  <table>
+    <tr><th>Your computer</th><th>Download this file</th></tr>
+    <tr><td>Windows (easiest)</td><td><code>FXStreakScanner-Setup-1.1.0.exe</code> — the installer</td></tr>
+    <tr><td>Windows (no install)</td><td><code>FXStreakScanner-portable-1.1.0.zip</code> — unzip &amp; run</td></tr>
+    <tr><td>Mac</td><td><code>FXStreakScanner-macos-1.1.0.zip</code></td></tr>
+  </table>
+
+  <div class="grid">
+    <div class="card win">
+      <span class="pill">Windows</span>
+      <h3>Option A — Installer (recommended)</h3>
+      <ol>
+        <li>Double-click <code>FXStreakScanner-Setup-1.1.0.exe</code>.</li>
+        <li>If Windows shows a blue “Windows protected your PC” box, click
+            <b>More info → Run anyway</b> (it’s unsigned, that’s normal).</li>
+        <li>Tick <b>“Start automatically when I log in”</b> if you want it always on.</li>
+        <li>Finish — the dashboard opens by itself.</li>
+      </ol>
+      <h3>Option B — Portable</h3>
+      <ol>
+        <li>Right-click the ZIP → <b>Extract All</b>.</li>
+        <li>Open the folder → <code>windows</code> → double-click <code>run.bat</code>.</li>
+      </ol>
+      <p style="font-size:10pt">No Python needed — a small runtime is fetched automatically on first launch.</p>
+    </div>
+
+    <div class="card mac">
+      <span class="pill">macOS</span>
+      <h3>Install &amp; run</h3>
+      <ol>
+        <li>Double-click the ZIP to unzip it.</li>
+        <li>Open the folder → <code>macos</code>.</li>
+        <li><b>Right-click</b> <code>run.command</code> → <b>Open</b> → <b>Open</b>
+            (needed only the first time, to get past Gatekeeper).</li>
+      </ol>
+      <h3>Nice extras</h3>
+      <ul>
+        <li><code>make-app.command</code> → builds a real <b>FX Streak Scanner.app</b>
+            you can drag to Applications.</li>
+        <li><code>install-autostart.command</code> → keeps it running after every reboot/login.</li>
+      </ul>
+      <div class="note" style="margin-top:7pt">Needs Python 3. If prompted, run
+        <code>xcode-select --install</code> once (or <code>brew install python</code>).</div>
+    </div>
+  </div>
+
+  <h2><span class="ic">🖥️</span>Using it</h2>
+  <ol>
+    <li>Your browser opens to <b><a href="http://localhost:8777">http://localhost:8777</a></b>
+        (if it doesn’t, type that into any browser on the same computer).</li>
+    <li>Cards show every pair currently on a 3+ week streak, ranked by a reversal score.
+        Use the <b>Majors / Crosses / Exotics</b> filters; click a card for the full chart.</li>
+    <li>Click <b>Rescan now</b> any time; it also re-scans automatically every few hours.</li>
+    <li>Pull up the flagged pairs on your own platform and draw your own Fibonacci.</li>
+  </ol>
+  <div class="tip">Leave the little server window (Windows) or Terminal (Mac) open while you use it —
+    closing it just stops the scanner. Install the auto-start option to never think about it.</div>
+
+  <h2><span class="ic">🔄</span>Updates — automatic</h2>
+  <p>Each time it starts, the app checks GitHub for a newer version and installs it before
+     launching (your settings are never touched). You don’t run anything. The dashboard header
+     shows <code>v1.1.0 (latest)</code> or <code>vX ready — installs on restart</code>.
+     To pin a version, set <code>"auto_update": false</code> in <code>config.json</code>.</p>
+
+  <h2><span class="ic">👥</span>Sharing with a friend</h2>
+  <p>Just send them this guide and one link:</p>
+  <p class="url"><a href="https://github.com/robinkelvin/fx-streak-scanner/releases/latest">https://github.com/robinkelvin/fx-streak-scanner/releases/latest</a></p>
+  <p>They download the file for their system and follow the same steps above. It’s free and
+     runs only on their machine — no sign-up, and none of their data leaves their computer.</p>
+
+  <h2><span class="ic">🩹</span>If something’s off</h2>
+  <table>
+    <tr><th>Symptom</th><th>Fix</th></tr>
+    <tr><td>Page won’t load</td><td>Give it ~10 seconds on first run (it’s fetching data), then refresh <code>http://localhost:8777</code>.</td></tr>
+    <tr><td>Windows SmartScreen warning</td><td><b>More info → Run anyway.</b> The app is open-source and unsigned.</td></tr>
+    <tr><td>Mac “cannot be opened”</td><td>Right-click the <code>.command</code> → <b>Open</b> (not double-click) the first time.</td></tr>
+    <tr><td>“Port already in use”</td><td>It’s already running in another window, or change <code>"port"</code> in <code>config.json</code>.</td></tr>
+    <tr><td>Firewall prompt</td><td>Allow it — it only serves to your own computer.</td></tr>
+  </table>
+
+  <div class="foot">
+    FX Streak Scanner v1.1.0 · github.com/robinkelvin/fx-streak-scanner ·
+    A charting shortlist tool, not financial advice. Always do your own analysis.
+  </div>
+
+</body>
+</html>

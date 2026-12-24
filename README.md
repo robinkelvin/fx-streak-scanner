@@ -4,6 +4,8 @@ Finds currency pairs that have a **streak of N+ consecutive same-direction close
 weekly candles** (your reversal setup) — so you know which pairs to pull up and mark
 your own Fibonacci on for the following Monday.
 
+> 📄 **Install guide (PDF):** [docs/FX-Streak-Scanner-Install-Guide.pdf](docs/FX-Streak-Scanner-Install-Guide.pdf) — step-by-step for Windows & macOS. &nbsp; ⬇️ **Downloads:** [latest release](https://github.com/robinkelvin/fx-streak-scanner/releases/latest)
+
 - **Every currency pair** — all 105 FX pairs Yahoo serves (majors + exotics), currencies only.
 - **Filter by group** — Majors / Crosses / Exotics, with your focus pairs starred first.
 - **Reversal score (0–100)** — ranks each streak by how ripe the reversal looks, from
