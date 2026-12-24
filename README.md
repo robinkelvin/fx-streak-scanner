@@ -42,8 +42,13 @@ Grab the file for your OS from the **[latest release](https://github.com/robinke
 ### macOS
 1. Download **`FXStreakScanner-macos-<ver>.zip`**, unzip it, drag **FX Streak Scanner.app**
    to **Applications**.
-2. First launch: **right-click the app → Open → Open** (Gatekeeper asks once, because the
-   app isn't signed). After that it opens normally.
+2. Double-click it; macOS says it "could not verify… is free of malware" — click **Done**.
+3. Open **System Settings → Privacy & Security**, scroll to the bottom, click **Open Anyway**
+   next to "FX Streak Scanner.app was blocked", and confirm. One-time step (the app isn't
+   signed with a paid Apple certificate); after it, open it normally.
+
+> On older macOS the right-click → **Open** → **Open** shortcut also works; on macOS Sequoia
+> (15) and later you need the **Open Anyway** button in Privacy & Security.
 
 Your settings and scan history live in a per-user folder
 (`%LOCALAPPDATA%\FXStreakScanner` on Windows, `~/Library/Application Support/FXStreakScanner`

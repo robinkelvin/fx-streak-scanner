@@ -85,11 +85,14 @@
       <ol>
         <li>Double-click the ZIP to unzip it.</li>
         <li>Drag <b>FX Streak Scanner.app</b> into your <b>Applications</b> folder.</li>
-        <li><b>Right-click</b> the app → <b>Open</b> → <b>Open</b> (needed only the first time,
-            to get past Gatekeeper — it’s unsigned).</li>
+        <li>Double-click it. macOS says it <i>“could not verify… is free of malware”</i> —
+            click <b>Done</b> (not Move to Trash).</li>
+        <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll to the bottom, and click
+            <b>Open Anyway</b> next to “FX Streak Scanner.app was blocked” → confirm with Touch ID
+            or your password.</li>
       </ol>
-      <p style="font-size:10pt">After the first time, open it normally from Launchpad or
-        Applications like any other app.</p>
+      <p style="font-size:10pt">That’s a one-time step (the app isn’t signed with a paid Apple
+        certificate). After it, open it normally from Launchpad or Applications.</p>
     </div>
   </div>
 
@@ -122,7 +125,7 @@
     <tr><th>Symptom</th><th>Fix</th></tr>
     <tr><td>Window is blank at first</td><td>Give it ~10 seconds on first run (it’s fetching the week’s data), it fills in by itself.</td></tr>
     <tr><td>Windows SmartScreen warning</td><td><b>More info → Run anyway.</b> The app is open-source and unsigned.</td></tr>
-    <tr><td>Mac “cannot be opened / unidentified developer”</td><td>Right-click the app → <b>Open</b> (not double-click) the first time only.</td></tr>
+    <tr><td>Mac “could not verify… free of malware”</td><td>Click <b>Done</b>, then <b>System Settings → Privacy &amp; Security → Open Anyway</b>. One time only.</td></tr>
     <tr><td>Update button does nothing</td><td>Check your internet, or just download the newest installer from the Releases link above.</td></tr>
   </table>
 
