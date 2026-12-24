@@ -416,11 +416,25 @@ async function doUpdate(){
   }catch(e){ el.textContent="Update failed — try again later."; setTimeout(checkUpdate,1500); }
 }
 
+function showScanning(){
+  document.getElementById("viewTitle").textContent = "Scanning… 扫描中";
+  document.getElementById("rule").textContent =
+    "First scan in progress — fetching all 113 pairs. This takes about a minute, once.";
+  document.getElementById("meta").textContent = "";
+  document.getElementById("content").innerHTML =
+    `<div class="empty">⏳ Pulling the weekly charts…<br>The app fills in automatically when it's done
+     (about a minute on first launch), and re-scans after each weekly close.</div>`;
+}
 async function load(url){
   const r = await fetch(url);
   DATA = await r.json();
   UNIV = DATA.universe || [];
   if(FILTER===null) FILTER = DATA.default_filter || "major";
+  if(!DATA.generated_at){                 // first scan still running — wait and retry
+    showScanning();
+    setTimeout(() => load("/api/results"), 4000);
+    return;
+  }
   const s=document.getElementById("search");
   if(s && s.value.trim()) doSearch(s.value); else render();
 }
