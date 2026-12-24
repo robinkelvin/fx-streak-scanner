@@ -19,6 +19,7 @@ import urllib.parse
 import datetime as dt
 
 import indicators
+import netssl
 import paths
 
 CONFIG_PATH = paths.CONFIG_PATH
@@ -52,7 +53,7 @@ def fetch_weekly(symbol, rng="1y"):
     how Yahoo labels it (it sometimes returns the forming week as two bars)."""
     url = YAHOO.format(sym=urllib.parse.quote(symbol), rng=rng)
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    ctx = ssl.create_default_context()
+    ctx = netssl.make_context()
     with urllib.request.urlopen(req, timeout=20, context=ctx) as resp:
         data = json.load(resp)
 

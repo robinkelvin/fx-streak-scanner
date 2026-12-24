@@ -35,10 +35,11 @@ datas = [
     (os.path.join(APP, "version.txt"), "."),
 ]
 binaries = []
-hiddenimports = ["scanner", "indicators", "server", "paths", "selfupdate"]
+hiddenimports = ["scanner", "indicators", "server", "paths", "selfupdate", "netssl", "certifi"]
 
-# Pull in pywebview and its platform backends.
-for _pkg in ("webview",):
+# Pull in pywebview + its platform backends, and certifi's CA bundle (so the
+# frozen app can verify TLS — the system CA store isn't available when frozen).
+for _pkg in ("webview", "certifi"):
     _d, _b, _h = collect_all(_pkg)
     datas += _d
     binaries += _b

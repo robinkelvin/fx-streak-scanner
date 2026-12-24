@@ -18,6 +18,7 @@ import json
 import os
 import shutil
 import ssl
+import netssl
 import sys
 import tempfile
 import urllib.request
@@ -58,7 +59,7 @@ def _get_latest(repo, timeout=10):
         API_URL.format(repo=repo),
         headers={"User-Agent": "fx-streak-scanner", "Accept": "application/vnd.github+json"},
     )
-    with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=netssl.make_context()) as r:
         data = json.load(r)
     tag = data.get("tag_name", "")
     assets = {a.get("name"): a.get("browser_download_url") for a in data.get("assets", [])}
@@ -109,7 +110,7 @@ def apply(repo=None, log=print):
     try:
         zpath = os.path.join(tmp, "app.zip")
         req = urllib.request.Request(asset, headers={"User-Agent": "fx-streak-scanner"})
-        with urllib.request.urlopen(req, timeout=60, context=ssl.create_default_context()) as r, open(zpath, "wb") as f:
+        with urllib.request.urlopen(req, timeout=60, context=netssl.make_context()) as r, open(zpath, "wb") as f:
             shutil.copyfileobj(r, f)
         with zipfile.ZipFile(zpath) as z:
             z.extractall(os.path.join(tmp, "x"))
@@ -152,7 +153,7 @@ def apply(repo=None, log=print):
 
 def _download(url, dst, timeout=120):
     req = urllib.request.Request(url, headers={"User-Agent": "fx-streak-scanner"})
-    with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as r, \
+    with urllib.request.urlopen(req, timeout=timeout, context=netssl.make_context()) as r, \
             open(dst, "wb") as f:
         shutil.copyfileobj(r, f)
 
