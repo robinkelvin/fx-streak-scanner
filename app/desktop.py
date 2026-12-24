@@ -24,12 +24,12 @@ def main():
     paths.ensure_config()
     port = server.start_background(host="127.0.0.1")
     webview.create_window(
-        "FX Streak Scanner",
+        "FX Streak Scanner • Weekly Reversal Radar",
         f"http://127.0.0.1:{port}/",
         width=1280,
         height=840,
         min_size=(980, 640),
-        background_color="#0b0e14",
+        background_color="#0a0a0c",
     )
     webview.start()       # blocks until the window is closed
 
