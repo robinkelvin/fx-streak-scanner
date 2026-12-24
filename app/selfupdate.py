@@ -61,12 +61,8 @@ def _get_latest(repo, timeout=10):
     with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as r:
         data = json.load(r)
     tag = data.get("tag_name", "")
-    asset_url = None
-    for a in data.get("assets", []):
-        if a.get("name") == ASSET_NAME:
-            asset_url = a.get("browser_download_url")
-            break
-    return tag, asset_url
+    assets = {a.get("name"): a.get("browser_download_url") for a in data.get("assets", [])}
+    return tag, assets
 
 
 def check(repo=None):
@@ -74,12 +70,13 @@ def check(repo=None):
     repo = repo or cfg.get("update_repo", REPO_DEFAULT)
     cur = paths.version()
     try:
-        tag, asset_url = _get_latest(repo)
+        tag, assets = _get_latest(repo)
     except Exception as e:
         return {"ok": False, "error": str(e), "current": cur}
     available = bool(tag) and _ver_tuple(tag) > _ver_tuple(cur)
     return {"ok": True, "current": cur, "latest": tag.lstrip("vV"),
-            "update_available": available, "asset_url": asset_url}
+            "update_available": available, "repo": repo,
+            "asset_url": assets.get(ASSET_NAME), "assets": assets}
 
 
 def _compiles_clean(folder):
@@ -151,6 +148,49 @@ def apply(repo=None, log=print):
         return info
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _download(url, dst, timeout=120):
+    req = urllib.request.Request(url, headers={"User-Agent": "fx-streak-scanner"})
+    with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as r, \
+            open(dst, "wb") as f:
+        shutil.copyfileobj(r, f)
+
+
+def apply_installer(repo=None):
+    """For the PACKAGED desktop app: fetch the platform installer for the latest
+    release and launch it (Windows), or open the releases page (macOS/Linux). The
+    app should quit after a successful launch so the installer can replace it."""
+    info = check(repo)
+    if not info.get("ok") or not info.get("update_available"):
+        info["launched"] = False
+        return info
+    latest = info["latest"]
+    assets = info.get("assets") or {}
+    repo = info.get("repo") or REPO_DEFAULT
+    try:
+        if sys.platform == "win32":
+            name = f"FXStreakScanner-Setup-{latest}.exe"
+            url = assets.get(name)
+            if not url:
+                info["launched"] = False
+                info["error"] = f"installer {name} not in release"
+                return info
+            dst = os.path.join(tempfile.gettempdir(), name)
+            _download(url, dst)
+            os.startfile(dst)  # noqa: Windows-only — run the installer wizard
+            info["launched"] = True
+            info["installer"] = dst
+        else:
+            import webbrowser
+            webbrowser.open(f"https://github.com/{repo}/releases/latest")
+            info["launched"] = True
+            info["opened_page"] = True
+        return info
+    except Exception as e:  # noqa: BLE001
+        info["launched"] = False
+        info["error"] = str(e)
+        return info
 
 
 if __name__ == "__main__":

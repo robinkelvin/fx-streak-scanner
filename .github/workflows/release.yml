@@ -1,9 +1,9 @@
 name: release
 
-# Build the installable packages automatically. Push a version tag (e.g. v1.0.1)
-# and this builds the Windows installer .exe, the portable zip, the macOS zip, and
-# the app-only zip the in-app updaters pull, then attaches them to a GitHub Release.
-# You can also run it by hand from the Actions tab (builds artifacts, no release).
+# Builds the NATIVE desktop app for both platforms with PyInstaller, wraps the
+# Windows build in an Inno Setup installer, zips the macOS .app, and attaches
+# everything to a GitHub Release. Push a version tag (e.g. v2.0.0) to run it,
+# or start it by hand from the Actions tab (builds artifacts, no release).
 
 on:
   push:
@@ -14,67 +14,62 @@ permissions:
   contents: write
 
 jobs:
+  # ---------------------------------------------------------------- Windows .exe
   windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Read version
         id: v
         shell: bash
         run: echo "ver=$(cat app/version.txt)" >> "$GITHUB_OUTPUT"
-      - name: Fetch embeddable Python (bundled into the installer)
-        shell: cmd
-        run: windows\setup-python.bat
+      - name: Install build deps
+        shell: pwsh
+        run: python -m pip install --upgrade pip pyinstaller pywebview pythonnet
+      - name: Build native app (PyInstaller)
+        shell: pwsh
+        run: pyinstaller --noconfirm packaging/FXStreakScanner.spec
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup -y --no-progress
       - name: Build installer .exe
         shell: pwsh
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVer=${{ steps.v.outputs.ver }} windows\installer.iss'
-      - name: Build portable zip
-        shell: pwsh
-        run: |
-          $ver = "${{ steps.v.outputs.ver }}"
-          $stage = "stage\FXStreakScanner"
-          New-Item -ItemType Directory -Force -Path "$stage\app","$stage\windows" | Out-Null
-          Copy-Item app\* "$stage\app" -Recurse -Force
-          foreach ($f in "run.bat","run-hidden.vbs","update.bat","setup-python.bat") { Copy-Item "windows\$f" "$stage\windows" -Force }
-          Copy-Item README.md "$stage" -Force
-          if (Test-Path runtime\python.exe) { Copy-Item runtime "$stage\runtime" -Recurse -Force }
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "stage\FXStreakScanner" -DestinationPath "dist\FXStreakScanner-portable-$ver.zip" -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: |
-            dist/FXStreakScanner-Setup-*.exe
-            dist/FXStreakScanner-portable-*.zip
+          path: dist/FXStreakScanner-Setup-*.exe
 
-  package:
-    runs-on: ubuntu-latest
+  # ---------------------------------------------------------------- macOS .app
+  macos:
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Read version
         id: v
         run: echo "ver=$(cat app/version.txt)" >> "$GITHUB_OUTPUT"
-      - name: Build app-only zip + macOS zip
+      - name: Install build deps
+        run: python -m pip install --upgrade pip pyinstaller pywebview pyobjc
+      - name: Build native app (PyInstaller)
+        run: pyinstaller --noconfirm packaging/FXStreakScanner.spec
+      - name: Zip the .app
         run: |
-          mkdir -p dist
-          find app -name __pycache__ -type d -prune -exec rm -rf {} + || true
-          # app-only zip — this is what update.bat / update.command download
-          zip -rq "dist/fx-streak-scanner-app.zip" app
-          # macOS package
-          rm -rf stage/FXStreakScanner && mkdir -p stage/FXStreakScanner
-          cp -R app macos README.md stage/FXStreakScanner/
-          chmod +x stage/FXStreakScanner/macos/*.command
-          ( cd stage && zip -rq "../dist/FXStreakScanner-macos-${{ steps.v.outputs.ver }}.zip" FXStreakScanner )
+          mkdir -p out
+          ditto -c -k --keepParent "dist/FX Streak Scanner.app" "out/FXStreakScanner-macos-${{ steps.v.outputs.ver }}.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: package
-          path: dist/*.zip
+          name: macos
+          path: out/FXStreakScanner-macos-*.zip
 
+  # ---------------------------------------------------------------- Release
   release:
-    needs: [windows, package]
+    needs: [windows, macos]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     steps:

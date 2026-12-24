@@ -1,5 +1,7 @@
 # build outputs
 /dist/
+/build/
+/FXStreakScanner.spec
 
 # bundled Python runtime (fetched per-platform at build/first-run)
 /runtime/

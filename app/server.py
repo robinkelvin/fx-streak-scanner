@@ -85,6 +85,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(200, json.dumps(selfupdate.check()))
             except Exception as e:  # noqa: BLE001
                 self._send(200, json.dumps({"ok": False, "error": str(e)}))
+        elif self.path.startswith("/api/update-apply"):
+            # desktop app: download the new installer and launch it
+            try:
+                import selfupdate
+                self._send(200, json.dumps(selfupdate.apply_installer()))
+            except Exception as e:  # noqa: BLE001
+                self._send(200, json.dumps({"ok": False, "error": str(e)}))
         elif self.path.startswith("/api/results"):
             self._send(200, json.dumps(read_results()))
         elif self.path.startswith("/api/scan"):
@@ -95,6 +102,29 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def log_message(self, *args):
         pass  # quiet
+
+
+def start_background(host="127.0.0.1", preferred_port=None):
+    """Start the scan threads and HTTP server on background daemon threads, then
+    return the bound port. Used by the desktop app (desktop.py) so the dashboard
+    is served locally and shown inside the app's own window."""
+    if not os.path.exists(scanner.RESULTS_PATH):
+        threading.Thread(target=do_scan, daemon=True).start()
+    threading.Thread(target=background_loop, daemon=True).start()
+
+    socketserver.TCPServer.allow_reuse_address = True
+    httpd = None
+    for p in ([preferred_port] if preferred_port else []) + [PORT, 0]:
+        try:
+            httpd = socketserver.ThreadingTCPServer((host, p), Handler)
+            break
+        except OSError:
+            httpd = None
+    if httpd is None:
+        raise RuntimeError("could not bind a local port")
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return port
 
 
 def main():

@@ -8,18 +8,43 @@ Central path resolver so code and user-data stay cleanly separated.
 Where "data" lives:
   * If the env var FXS_DATA_DIR is set, that wins (the Windows installer points
     it at %LOCALAPPDATA%\\FXStreakScanner so Program Files stays read-only).
-  * Otherwise it defaults to the "data" folder next to "app" (portable mode).
+  * In the packaged desktop app (PyInstaller "frozen"), a per-user app-data dir
+    (e.g. %LOCALAPPDATA% / ~/Library/Application Support).
+  * Otherwise it defaults to the "data" folder next to "app" (portable/dev mode).
 
-Because every path is derived from THIS file's location, the app works no matter
-what the current working directory is when it is launched.
+Code files (dashboard.html, config.default.json, version.txt) live next to this
+module in dev, and inside the PyInstaller bundle (sys._MEIPASS) when frozen.
 """
 
 import os
 import shutil
+import sys
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))              # .../app
-_DEFAULT_DATA = os.path.normpath(os.path.join(APP_DIR, os.pardir, "data"))
-DATA_DIR = os.environ.get("FXS_DATA_DIR") or _DEFAULT_DATA
+FROZEN = getattr(sys, "frozen", False)
+
+if FROZEN:
+    # PyInstaller unpacks bundled data files to _MEIPASS (onefile) or the exe dir.
+    APP_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(sys.executable)))
+else:
+    APP_DIR = os.path.dirname(os.path.abspath(__file__))             # .../app
+
+
+def _default_data_dir():
+    env = os.environ.get("FXS_DATA_DIR")
+    if env:
+        return env
+    if FROZEN:
+        if sys.platform == "win32":
+            base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        elif sys.platform == "darwin":
+            base = os.path.expanduser("~/Library/Application Support")
+        else:
+            base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+        return os.path.join(base, "FXStreakScanner")
+    return os.path.normpath(os.path.join(APP_DIR, os.pardir, "data"))
+
+
+DATA_DIR = _default_data_dir()
 
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 RESULTS_PATH = os.path.join(DATA_DIR, "results.json")
