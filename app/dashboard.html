@@ -29,6 +29,12 @@
   .fbtn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
   .fbtn .n{opacity:.7;font-weight:500;margin-left:5px}
   .meta{color:var(--mut);font-size:12.5px;margin-left:auto}
+  .search{background:var(--panel);color:var(--txt);border:1px solid var(--line);
+    border-radius:20px;padding:7px 15px;font-size:13px;min-width:210px}
+  .search::placeholder{color:var(--mut)}
+  .search:focus{outline:none;border-color:var(--accent)}
+  .sresult h2{font-size:14px;color:var(--mut);font-weight:600;margin:4px 0 12px}
+  .sresult h2 b{color:var(--txt)}
   .empty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;
     padding:34px;text-align:center;color:var(--mut)}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:14px}
@@ -114,10 +120,17 @@
 <div class="wrap">
   <div class="bar">
     <div class="filters" id="filters"></div>
+    <input class="search" id="search" type="search" autocomplete="off"
+           placeholder="🔍 Search any pair · 搜索货币对" oninput="doSearch(this.value)">
     <span class="meta" id="meta">Loading…</span>
   </div>
 
   <div id="flagged" class="grid"></div>
+
+  <div class="sresult" id="searchWrap" style="display:none">
+    <h2 id="searchTitle"></h2>
+    <div id="searchHits" class="grid"></div>
+  </div>
 
   <div class="watch" id="watchWrap" style="display:none">
     <h2 id="watchTitle"></h2>
@@ -144,6 +157,7 @@
 <script>
 let DATA = null;
 let FILTER = null;
+let UNIV = [];
 const CATS = [
   {key:"major",  label:"Majors"},
   {key:"cross",  label:"Crosses"},
@@ -309,8 +323,54 @@ function setFilter(k){ FILTER=k; render(); }
 async function load(url){
   const r = await fetch(url);
   DATA = await r.json();
+  UNIV = DATA.universe || [];
   if(FILTER===null) FILTER = DATA.default_filter || "major";
   render();
+  const s = document.getElementById("search");
+  if(s && s.value.trim()) doSearch(s.value);   // keep results fresh after a rescan
+}
+
+// ----- search any pair -----
+function situation(u){
+  if(!u.direction || u.run_len < 1)
+    return `<span class="badge" style="background:var(--panel2);color:var(--mut)">flat · no run</span>`;
+  const arrow = u.direction==='bear' ? '▼' : '▲';
+  const word = u.flagged ? 'streak' : 'run';
+  return `<span class="badge ${u.direction}">${u.run_len}-wk ${arrow} ${word}</span>`;
+}
+function searchCard(u){
+  const rsi = u.rsi!=null
+    ? `<span class="chip ${u.rsi>=70?'hot':(u.rsi<=30?'cool':'')}">RSI ${u.rsi}</span>` : '';
+  const scoreB = u.flagged
+    ? `<span class="score ${u.score_label||'weak'}">${u.score}<small>${u.score_label||''}</small></span>` : '';
+  const click = u.flagged ? `onclick="openModal('${u.symbol}')"` : '';
+  return `<div class="card ${u.flagged?u.direction:''}" ${click} ${u.flagged?'':'style="cursor:default"'}>
+    <div class="top">
+      ${u.focus?'<span class="star">★</span>':''}
+      <span class="pair">${u.name}</span>
+      <span class="tag">${u.category}</span>
+    </div>
+    <div class="dir">${situation(u)}${rsi}${scoreB}</div>
+    <div class="mini">${candleSVG(u.mini||[], u.current_week, 76)}</div>
+    <div class="dates">last ${fmt(u.last_close)} · ${u.last_date}${u.flagged?' · click for detail':''}</div>
+  </div>`;
+}
+function doSearch(q){
+  q = (q||"").trim().toLowerCase();
+  const sw = document.getElementById("searchWrap");
+  const grid = document.getElementById("flagged");
+  const ww = document.getElementById("watchWrap");
+  if(!q){ sw.style.display="none"; grid.style.display=""; render(); return; }
+  const hits = UNIV.filter(u =>
+    u.name.toLowerCase().includes(q) ||
+    u.symbol.toLowerCase().replace("=x","").includes(q));
+  grid.style.display="none"; ww.style.display="none";
+  document.getElementById("searchTitle").innerHTML =
+    `Search · 搜索 — <b>${hits.length}</b> match${hits.length===1?'':'es'} for “${q}”`;
+  document.getElementById("searchHits").innerHTML = hits.length
+    ? hits.map(searchCard).join("")
+    : `<div class="empty">No pair matches “${q}”. Try a currency like <b>CNY</b>, <b>USD</b> or <b>JPY</b>.</div>`;
+  sw.style.display="block";
 }
 async function rescan(){
   const b=document.getElementById("rescan");

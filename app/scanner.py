@@ -132,7 +132,7 @@ def scan():
     cfg = load_config()
     focus = set(cfg.get("focus", []))
     doji_pct = cfg.get("doji_body_pct", 0.0)
-    flagged, watch, errors = [], [], []
+    flagged, watch, errors, universe = [], [], [], []
 
     for pair in cfg["pairs"]:
         sym = pair["symbol"]
@@ -140,16 +140,26 @@ def scan():
             candles, current = fetch_weekly(sym, cfg.get("history_range", "1y"))
             if len(candles) < cfg["min_streak"]:
                 continue
+            cat = classify(sym)
+            is_focus = sym in focus
+            tail = detect_tail_run(candles, doji_pct)       # current run, any length
+            rsi_vals = indicators.rsi_series([c["c"] for c in candles])
+            rsi_now = rsi_vals[-1] if rsi_vals else None
             streak = detect_streak(candles, cfg["min_streak"], doji_pct)
+
+            u_flagged, u_score, u_label = False, None, None
             if streak:
                 sc = streak["candles"]
                 ta = indicators.analyze(candles, streak["direction"],
                                         len(sc), cfg["min_streak"])
+                u_flagged = True
+                u_score = ta["score"]["total"]
+                u_label = ta["score"]["label"]
                 flagged.append({
                     "name": pair["name"],
                     "symbol": sym,
-                    "category": classify(sym),
-                    "focus": sym in focus,
+                    "category": cat,
+                    "focus": is_focus,
                     "direction": streak["direction"],
                     "streak_len": len(sc),
                     "start_date": sc[0]["date"],
@@ -158,15 +168,24 @@ def scan():
                     "current_week": current,
                     "ta": ta,
                 })
-            else:
-                tail = detect_tail_run(candles, doji_pct)
-                if tail and tail["len"] == cfg["min_streak"] - 1:
-                    watch.append({
-                        "name": pair["name"], "symbol": sym,
-                        "category": classify(sym),
-                        "focus": sym in focus,
-                        "direction": tail["direction"], "run_len": tail["len"],
-                    })
+            elif tail and tail["len"] == cfg["min_streak"] - 1:
+                watch.append({
+                    "name": pair["name"], "symbol": sym,
+                    "category": cat, "focus": is_focus,
+                    "direction": tail["direction"], "run_len": tail["len"],
+                })
+
+            # every successfully-scanned pair gets a compact status, so the
+            # dashboard search can show ANY pair's current situation.
+            universe.append({
+                "name": pair["name"], "symbol": sym, "category": cat, "focus": is_focus,
+                "direction": tail["direction"] if tail else None,
+                "run_len": tail["len"] if tail else 0,
+                "rsi": round(rsi_now, 1) if rsi_now is not None else None,
+                "last_date": candles[-1]["date"], "last_close": candles[-1]["c"],
+                "flagged": u_flagged, "score": u_score, "score_label": u_label,
+                "mini": candles[-12:], "current_week": current,
+            })
         except Exception as e:  # noqa: BLE001 - one bad pair must not kill the scan
             errors.append({"name": pair["name"], "error": str(e)})
         time.sleep(0.25)  # be polite to Yahoo
@@ -176,6 +195,7 @@ def scan():
                           -x["ta"]["score"]["total"], -x["streak_len"], x["name"])
     flagged.sort(key=sort_key)
     watch.sort(key=lambda x: (not x["focus"], cat_rank[x["category"]], x["name"]))
+    universe.sort(key=lambda x: x["name"])
 
     out = {
         "generated_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -184,6 +204,7 @@ def scan():
         "doji_body_pct": doji_pct,
         "flagged": flagged,
         "watchlist": watch,
+        "universe": universe,
         "errors": errors,
     }
     with open(RESULTS_PATH, "w") as f:

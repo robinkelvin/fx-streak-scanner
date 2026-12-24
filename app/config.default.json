@@ -422,14 +422,44 @@
     {
       "symbol": "AUDIDR=X",
       "name": "AUD/IDR"
+    },
+    {
+      "symbol": "USDCNY=X",
+      "name": "USD/CNY"
+    },
+    {
+      "symbol": "EURCNY=X",
+      "name": "EUR/CNY"
+    },
+    {
+      "symbol": "GBPCNY=X",
+      "name": "GBP/CNY"
+    },
+    {
+      "symbol": "AUDCNY=X",
+      "name": "AUD/CNY"
+    },
+    {
+      "symbol": "CADCNY=X",
+      "name": "CAD/CNY"
+    },
+    {
+      "symbol": "CHFCNY=X",
+      "name": "CHF/CNY"
+    },
+    {
+      "symbol": "NZDCNY=X",
+      "name": "NZD/CNY"
+    },
+    {
+      "symbol": "CNYJPY=X",
+      "name": "CNY/JPY"
     }
   ],
   "min_streak": 3,
-
   "_doji_note": "A weekly candle whose body (|close-open|) is smaller than this fraction of its range (high-low) is a doji: too flat to call bull/bear, so it breaks a streak. 0.1 = 10%. Set 0 to turn the filter off.",
   "doji_body_pct": 0.1,
-
-  "_focus_note": "Pairs you watch closest — shown first with a star, in any filter. Edit freely.",
+  "_focus_note": "Pairs you watch closest \u2014 shown first with a star, in any filter. Edit freely.",
   "focus": [
     "EURUSD=X",
     "GBPUSD=X",
@@ -440,10 +470,8 @@
     "EURJPY=X",
     "USDCHF=X"
   ],
-
   "_filter_note": "Which group the dashboard shows on load: major | cross | exotic | all",
   "default_filter": "major",
-
   "history_range": "2y",
   "rescan_hours": 6,
   "port": 8777

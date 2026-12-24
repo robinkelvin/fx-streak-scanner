@@ -6,8 +6,11 @@ your own Fibonacci on for the following Monday.
 
 > 📄 **Install guide (PDF):** [docs/FX-Streak-Scanner-Install-Guide.pdf](docs/FX-Streak-Scanner-Install-Guide.pdf) — step-by-step for Windows & macOS. &nbsp; ⬇️ **Downloads:** [latest release](https://github.com/robinkelvin/fx-streak-scanner/releases/latest)
 
-- **Every currency pair** — all 105 FX pairs Yahoo serves (majors + exotics), currencies only.
+- **Every currency pair** — all 113 FX pairs Yahoo serves weekly data for (majors + exotics,
+  incl. the Chinese yuan / CNY), currencies only.
 - **Filter by group** — Majors / Crosses / Exotics, with your focus pairs starred first.
+- **Search any pair** — type a currency or pair (e.g. `CNY`, `USD/JPY`) to see its current
+  weekly situation — run length, direction and RSI — even when it isn't in a 3-week streak.
 - **Reversal score (0–100)** — ranks each streak by how ripe the reversal looks, from
   RSI, MACD, ATR stretch, streak length, structure and divergence.
 - **Structure charts** — click any pair for a 40-week candle chart with swing points and
@@ -20,7 +23,7 @@ your own Fibonacci on for the following Monday.
 
 ## The strategy it automates
 
-1. On the **weekly** chart, scan **every currency pair** (105 pairs — all majors,
+1. On the **weekly** chart, scan **every currency pair** (113 pairs — all majors,
    minors and exotic crosses that have data; currencies only, no metals/crypto/stocks).
 2. Flag any pair whose last **≥ 3 consecutive closed** weekly candles are all the same
    colour (all bullish = close > open, or all bearish = close < open). A near-flat week
@@ -56,8 +59,11 @@ not a trade signal — you still read the chart and place your own Fibonacci.
 
 The top bar filters flagged pairs by group — **Majors** (the 7 USD pairs), **Crosses**
 (major-vs-major without USD, e.g. EUR/JPY, GBP/JPY), **Exotics** (anything with an EM
-currency), or **All**. It opens on **Majors**. Your `focus` pairs (edit in `config.json`)
-are starred ★ and sorted first in every view.
+currency — this is where the yuan pairs land), or **All**. It opens on **Majors**. Your
+`focus` pairs (edit in `config.json`) are starred ★ and sorted first in every view.
+
+> **Chinese yuan:** we use the **onshore CNY** (USD/CNY, EUR/CNY, CNY/JPY, …). The offshore
+> **CNH** has no free weekly data on Yahoo, but onshore CNY tracks it within ~0.3%.
 
 ---
 
