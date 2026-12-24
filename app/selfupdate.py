@@ -112,8 +112,14 @@ def apply(repo=None, log=print):
         req = urllib.request.Request(asset, headers={"User-Agent": "fx-streak-scanner"})
         with urllib.request.urlopen(req, timeout=60, context=netssl.make_context()) as r, open(zpath, "wb") as f:
             shutil.copyfileobj(r, f)
+        dest = os.path.join(tmp, "x")
+        base = os.path.realpath(dest)
         with zipfile.ZipFile(zpath) as z:
-            z.extractall(os.path.join(tmp, "x"))
+            for member in z.namelist():                       # reject zip-slip
+                target = os.path.realpath(os.path.join(dest, member))
+                if target != base and not target.startswith(base + os.sep):
+                    raise ValueError(f"unsafe path in archive: {member}")
+            z.extractall(dest)
 
         newapp = os.path.join(tmp, "x", "app")
         if not os.path.exists(os.path.join(newapp, "server.py")):

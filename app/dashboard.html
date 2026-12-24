@@ -401,14 +401,14 @@ function renderUpd(u){
   }
 }
 async function checkUpdate(){
-  try{ renderUpd(await (await fetch("/api/update-check")).json()); }
+  try{ renderUpd(await (await fx("/api/update-check")).json()); }
   catch(e){ document.getElementById("upd").textContent=""; }
 }
 async function doUpdate(){
   const el=document.getElementById("upd");
   el.textContent="Downloading update…";
   try{
-    const r = await (await fetch("/api/update-apply")).json();
+    const r = await (await fx("/api/update-apply")).json();
     el.textContent = r.launched
       ? (r.opened_page ? "Opened the download page." : "Installer launched — follow the prompt.")
       : "Update failed — try again later.";
@@ -425,8 +425,12 @@ function showScanning(){
     `<div class="empty">⏳ Pulling the weekly charts…<br>The app fills in automatically when it's done
      (about a minute on first launch), and re-scans after each weekly close.</div>`;
 }
+// Same-origin marker the local server requires for side-effect endpoints.
+const FX_HDR = { headers: { "X-FXS-Local": "1" } };
+function fx(url){ return fetch(url, FX_HDR); }
+
 async function load(url){
-  const r = await fetch(url);
+  const r = await fx(url);
   DATA = await r.json();
   UNIV = DATA.universe || [];
   if(FILTER===null) FILTER = DATA.default_filter || "major";

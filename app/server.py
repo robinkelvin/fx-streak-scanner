@@ -64,6 +64,18 @@ def read_results():
         return json.load(f)
 
 
+# Only requests whose Host header is loopback are served. This defeats
+# DNS-rebinding, where a remote page resolves its own domain to 127.0.0.1 to
+# reach this API from the browser (the rebind keeps the attacker's Host header).
+ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+# Endpoints with a side effect (force a scan / download + run the installer) also
+# require this header. A cross-origin page cannot set a custom header without a
+# CORS preflight, which this server never approves, so it cannot invoke them.
+GUARD_HEADER = "X-FXS-Local"
+GUARDED_PATHS = ("/api/scan", "/api/update-apply")
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
         data = body.encode() if isinstance(body, str) else body
@@ -73,7 +85,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _rejected(self):
+        """Return a reason string if this request must be refused, else None."""
+        host = self.headers.get("Host", "")
+        hostname = host.rsplit(":", 1)[0].strip("[]").lower()
+        if hostname and hostname not in ALLOWED_HOSTS:
+            return "forbidden host"
+        # Modern browsers tag cross-site requests; block them outright.
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            return "cross-site blocked"
+        if any(self.path.startswith(p) for p in GUARDED_PATHS) \
+                and self.headers.get(GUARD_HEADER) != "1":
+            return "local-only endpoint"
+        return None
+
     def do_GET(self):
+        reason = self._rejected()
+        if reason:
+            self._send(403, json.dumps({"error": reason}))
+            return
         if self.path in ("/", "/index.html"):
             with open(paths.DASHBOARD_PATH, "rb") as f:
                 self._send(200, f.read(), "text/html; charset=utf-8")
@@ -134,7 +164,8 @@ def main():
     threading.Thread(target=background_loop, daemon=True).start()
 
     socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.ThreadingTCPServer(("0.0.0.0", PORT), Handler) as httpd:
+    # Bind loopback only — the dashboard is for this machine, never the LAN.
+    with socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler) as httpd:
         print(f"FX Streak Scanner v{paths.version()} running -> http://localhost:{PORT}")
         print(f"Auto-rescan every {cfg.get('rescan_hours', 6)}h. Ctrl-C to stop.")
         try:

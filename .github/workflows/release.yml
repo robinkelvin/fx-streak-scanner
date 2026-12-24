@@ -28,7 +28,9 @@ jobs:
         run: echo "ver=$(cat app/version.txt)" >> "$GITHUB_OUTPUT"
       - name: Install build deps
         shell: pwsh
-        run: python -m pip install --upgrade pip pyinstaller pywebview pythonnet certifi
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller==6.22.3 pywebview==6.2.1 "pythonnet>=3.0,<3.1" certifi==2026.11.20
       - name: Build native app (PyInstaller)
         shell: pwsh
         run: pyinstaller --noconfirm packaging/FXStreakScanner.spec
@@ -55,7 +57,9 @@ jobs:
         id: v
         run: echo "ver=$(cat app/version.txt)" >> "$GITHUB_OUTPUT"
       - name: Install build deps
-        run: python -m pip install --upgrade pip pyinstaller pywebview pyobjc certifi
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller==6.22.3 pywebview==6.2.1 pyobjc-core==13.1 pyobjc-framework-Cocoa==13.1 pyobjc-framework-WebKit==13.1 certifi==2026.11.20
       - name: Build native app (PyInstaller)
         run: pyinstaller --noconfirm packaging/FXStreakScanner.spec
       - name: Zip the .app
