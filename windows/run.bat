@@ -18,6 +18,10 @@ if not exist "%PY%" (
   call "%~dp0setup-python.bat" || ( echo [run] Setup failed. & pause & exit /b 1 )
 )
 
+rem check GitHub for a newer version and apply it BEFORE the server starts
+rem (best-effort: offline/failure just runs the current version; honors auto_update in config)
+"%PY%" "%ROOT%\app\selfupdate.py"
+
 rem open the dashboard a couple of seconds after the server starts
 start "" cmd /c "timeout /t 2 /nobreak >nul & start """" http://localhost:8777"
 

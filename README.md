@@ -116,8 +116,22 @@ git push origin v1.0.1
 
 Produces, on the Release page: the Windows **installer `.exe`**, the Windows
 **portable zip**, the **macOS zip**, and **`fx-streak-scanner-app.zip`** (the code-only
-zip that `update.bat` / `update.command` download to self-update). On any machine
-that's a `git clone`, updating is just `git pull` (or the update script).
+zip the self-updater downloads). On any machine that's a `git clone`, updating is just
+`git pull` (or the update script).
+
+### Automatic updates on launch
+
+Every launcher runs `app/selfupdate.py` **before** starting the server: it asks GitHub
+for the latest release, and if it's newer than `app/version.txt` it downloads the code,
+**byte-compiles it (rolls back to `app.bak` if that fails)**, swaps it in, then starts.
+So your always-on laptop quietly self-updates each time it (re)starts — no scripts to run.
+
+- Best-effort: offline or GitHub down? It times out in a few seconds and runs the
+  current version — startup is never blocked.
+- Your `data/` (config + results) is never touched.
+- Turn it off with `"auto_update": false` in `config.json`. Point it at a different
+  repo with `"update_repo": "owner/name"`.
+- The dashboard header shows **`v1.1.0 (latest)`** or **`vX ready — installs on restart`**.
 
 ---
 
@@ -170,6 +184,8 @@ Everything you'd want to tune lives here (no code edits):
 | `default_filter` | Group shown on load: `major` / `cross` / `exotic` / `all`. Default **major**. |
 | `rescan_hours` | How often the server re-scans automatically. Default **6**. |
 | `port` | Web server port. Default **8777**. |
+| `auto_update` | Check GitHub for a newer version on launch and apply it. Default **true**; set **false** to pin the version. |
+| `update_repo` | Which GitHub repo to update from. Default **robinkelvin/fx-streak-scanner**. |
 
 Restart the server after editing.
 

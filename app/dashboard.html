@@ -107,6 +107,7 @@
   <h1>📈 FX Weekly Streak Scanner</h1>
   <span class="sub" id="rule"></span>
   <span class="spacer"></span>
+  <span class="sub" id="upd" title="Checks GitHub for a newer version"></span>
   <button id="rescan" onclick="rescan()">Rescan now · 重新扫描</button>
 </header>
 
@@ -318,6 +319,20 @@ async function rescan(){
   finally{ b.disabled=false; b.textContent="Rescan now · 重新扫描"; }
 }
 load("/api/results");
+
+async function checkUpdate(){
+  const el = document.getElementById("upd");
+  try{
+    const u = await (await fetch("/api/update-check")).json();
+    if(!u.ok){ el.textContent = ""; return; }
+    if(u.update_available){
+      el.innerHTML = `· <span style="color:var(--gold)">v${u.latest} ready</span> — installs on restart`;
+    } else {
+      el.textContent = `· v${u.current} (latest)`;
+    }
+  }catch(e){ el.textContent = ""; }
+}
+checkUpdate();
 </script>
 </body>
 </html>

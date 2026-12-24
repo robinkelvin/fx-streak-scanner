@@ -79,6 +79,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 self._send(200, f.read(), "text/html; charset=utf-8")
         elif self.path.startswith("/api/version"):
             self._send(200, json.dumps({"version": paths.version()}))
+        elif self.path.startswith("/api/update-check"):
+            try:
+                import selfupdate
+                self._send(200, json.dumps(selfupdate.check()))
+            except Exception as e:  # noqa: BLE001
+                self._send(200, json.dumps({"ok": False, "error": str(e)}))
         elif self.path.startswith("/api/results"):
             self._send(200, json.dumps(read_results()))
         elif self.path.startswith("/api/scan"):

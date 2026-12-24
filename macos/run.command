@@ -15,6 +15,10 @@ if [ -z "$PY" ]; then
   read -n1 -r -p "Press any key to close..."; echo; exit 1
 fi
 
+# check GitHub for a newer version and apply it BEFORE the server starts
+# (best-effort: offline/failure just runs the current version; honors auto_update in config)
+"$PY" "$ROOT/app/selfupdate.py" || true
+
 # open the dashboard a moment after the server comes up
 ( sleep 2; open "http://localhost:8777" ) >/dev/null 2>&1 &
 

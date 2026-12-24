@@ -34,6 +34,7 @@ cat > "$APP/Contents/MacOS/launch" <<EOF
 #!/usr/bin/env bash
 ROOT="$ROOT"
 PY="\$(command -v python3 || echo /usr/bin/python3)"
+"\$PY" "\$ROOT/app/selfupdate.py" || true
 ( sleep 2; open "http://localhost:8777" ) >/dev/null 2>&1 &
 exec "\$PY" "\$ROOT/app/server.py"
 EOF

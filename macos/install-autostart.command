@@ -18,8 +18,9 @@ cat > "$PLIST" <<EOF
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array>
-    <string>$PY</string>
-    <string>$ROOT/app/server.py</string>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>"$PY" "$ROOT/app/selfupdate.py" || true; exec "$PY" "$ROOT/app/server.py"</string>
   </array>
   <key>EnvironmentVariables</key><dict>
     <key>FXS_DATA_DIR</key><string>$DATA</string>
