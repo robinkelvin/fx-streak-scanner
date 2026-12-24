@@ -41,108 +41,93 @@
   th { background: #f4f7fc; }
   .foot { margin-top: 11pt; padding-top: 7pt; border-top: 1px solid #e5eaf2;
           color: #8a97ad; font-size: 9pt; }
-  .kbd { background:#f4f7fc;border:1px solid #d7deea;border-bottom-width:2px;border-radius:4px;
-         padding:0 5px;font-size:9.5pt; }
 </style>
 </head>
 <body>
 
   <h1>📈 FX Streak Scanner</h1>
-  <p class="tag">Install &amp; launch guide — Windows and macOS · v1.1.0</p>
+  <p class="tag">Install &amp; launch guide — Windows and macOS · v2.0.0</p>
 
   <div class="lead">
-    A free tool that scans <b>every currency pair on the weekly chart</b> and flags the ones
-    on a run of <b>3+ same-direction weekly candles</b> — your reversal shortlist for the week.
-    It runs as a small dashboard in your web browser, entirely on your own computer.
+    A free <b>desktop app</b> that scans <b>every currency pair on the weekly chart</b> and
+    flags the ones on a run of <b>3+ same-direction weekly candles</b> — your reversal
+    shortlist for the week. It opens in <b>its own window</b> — no web browser, no setup.
     <b>No account, no API key, no cost.</b>
   </div>
 
   <h2><span class="ic">⬇️</span>Download</h2>
-  <p class="url">Everything lives here — open this link and download the file for your system:</p>
+  <p class="url">Open this link and download the one file for your system:</p>
   <p class="url"><b>Releases:</b> <a href="https://github.com/robinkelvin/fx-streak-scanner/releases/latest">https://github.com/robinkelvin/fx-streak-scanner/releases/latest</a></p>
-  <p class="url"><b>Project page:</b> <a href="https://github.com/robinkelvin/fx-streak-scanner">https://github.com/robinkelvin/fx-streak-scanner</a></p>
   <table>
     <tr><th>Your computer</th><th>Download this file</th></tr>
-    <tr><td>Windows (easiest)</td><td><code>FXStreakScanner-Setup-1.1.0.exe</code> — the installer</td></tr>
-    <tr><td>Windows (no install)</td><td><code>FXStreakScanner-portable-1.1.0.zip</code> — unzip &amp; run</td></tr>
-    <tr><td>Mac</td><td><code>FXStreakScanner-macos-1.1.0.zip</code></td></tr>
+    <tr><td>Windows</td><td><code>FXStreakScanner-Setup-2.0.0.exe</code> — the installer</td></tr>
+    <tr><td>Mac</td><td><code>FXStreakScanner-macos-2.0.0.zip</code></td></tr>
   </table>
 
   <div class="grid">
     <div class="card win">
       <span class="pill">Windows</span>
-      <h3>Option A — Installer (recommended)</h3>
+      <h3>Install</h3>
       <ol>
-        <li>Double-click <code>FXStreakScanner-Setup-1.1.0.exe</code>.</li>
+        <li>Double-click <code>FXStreakScanner-Setup-2.0.0.exe</code>.</li>
         <li>If Windows shows a blue “Windows protected your PC” box, click
-            <b>More info → Run anyway</b> (it’s unsigned, that’s normal).</li>
+            <b>More info → Run anyway</b> (it’s unsigned — that’s normal for a free tool).</li>
         <li>Tick <b>“Start automatically when I log in”</b> if you want it always on.</li>
-        <li>Finish — the dashboard opens by itself.</li>
+        <li>Click <b>Install</b> → <b>Finish</b>. The app opens by itself.</li>
       </ol>
-      <h3>Option B — Portable</h3>
-      <ol>
-        <li>Right-click the ZIP → <b>Extract All</b>.</li>
-        <li>Open the folder → <code>windows</code> → double-click <code>run.bat</code>.</li>
-      </ol>
-      <p style="font-size:10pt">No Python needed — a small runtime is fetched automatically on first launch.</p>
+      <p style="font-size:10pt">Nothing else to install — no Python, no browser. It lives in the
+        Start Menu as <b>FX Streak Scanner</b>.</p>
     </div>
 
     <div class="card mac">
       <span class="pill">macOS</span>
-      <h3>Install &amp; run</h3>
+      <h3>Install</h3>
       <ol>
         <li>Double-click the ZIP to unzip it.</li>
-        <li>Open the folder → <code>macos</code>.</li>
-        <li><b>Right-click</b> <code>run.command</code> → <b>Open</b> → <b>Open</b>
-            (needed only the first time, to get past Gatekeeper).</li>
+        <li>Drag <b>FX Streak Scanner.app</b> into your <b>Applications</b> folder.</li>
+        <li><b>Right-click</b> the app → <b>Open</b> → <b>Open</b> (needed only the first time,
+            to get past Gatekeeper — it’s unsigned).</li>
       </ol>
-      <h3>Nice extras</h3>
-      <ul>
-        <li><code>make-app.command</code> → builds a real <b>FX Streak Scanner.app</b>
-            you can drag to Applications.</li>
-        <li><code>install-autostart.command</code> → keeps it running after every reboot/login.</li>
-      </ul>
-      <div class="note" style="margin-top:7pt">Needs Python 3. If prompted, run
-        <code>xcode-select --install</code> once (or <code>brew install python</code>).</div>
+      <p style="font-size:10pt">After the first time, open it normally from Launchpad or
+        Applications like any other app.</p>
     </div>
   </div>
 
   <h2><span class="ic">🖥️</span>Using it</h2>
   <ol>
-    <li>Your browser opens to <b><a href="http://localhost:8777">http://localhost:8777</a></b>
-        (if it doesn’t, type that into any browser on the same computer).</li>
-    <li>Cards show every pair currently on a 3+ week streak, ranked by a reversal score.
-        Use the <b>Majors / Crosses / Exotics</b> filters; click a card for the full chart.</li>
-    <li>Click <b>Rescan now</b> any time; it also re-scans automatically every few hours.</li>
-    <li>Pull up the flagged pairs on your own platform and draw your own Fibonacci.</li>
+    <li>The app opens in <b>its own window</b> and loads the first scan (give it a few seconds).</li>
+    <li>The <b>left sidebar</b> filters flagged pairs — <b>Majors / Crosses / Exotics / All</b> —
+        and <b>Watchlist</b> (pairs one week from a streak). Your focus pairs are starred ★.</li>
+    <li>Use the <b>search box</b> (top right) to check any pair — e.g. <code>CNY</code> or
+        <code>USD/JPY</code> — even when it isn’t in a streak.</li>
+    <li>Click any flagged card for the full 40-week chart, indicators and reversal-score breakdown.</li>
+    <li>Click <b>Rescan</b> (sidebar) any time; it also re-scans automatically every few hours.
+        Then draw your own Fibonacci on the flagged pairs.</li>
   </ol>
-  <div class="tip">Leave the little server window (Windows) or Terminal (Mac) open while you use it —
-    closing it just stops the scanner. Install the auto-start option to never think about it.</div>
 
-  <h2><span class="ic">🔄</span>Updates — automatic</h2>
-  <p>Each time it starts, the app checks GitHub for a newer version and installs it before
-     launching (your settings are never touched). You don’t run anything. The dashboard header
-     shows <code>v1.1.0 (latest)</code> or <code>vX ready — installs on restart</code>.
-     To pin a version, set <code>"auto_update": false</code> in <code>config.json</code>.</p>
+  <h2><span class="ic">🔄</span>Updates — one click, in the app</h2>
+  <p>The app checks for a newer version each time it starts. When one is out, the bottom of the
+     sidebar shows <b>⤓ Update to vX</b> — click it and the app downloads and runs the new
+     installer for you (on Mac it opens the download page). Your settings and history are kept.
+     To pin a version, set <code>"auto_update": false</code> in your <code>config.json</code>.</p>
 
   <h2><span class="ic">👥</span>Sharing with a friend</h2>
-  <p>Just send them this guide and one link:</p>
+  <p>Send them this guide and one link:</p>
   <p class="url"><a href="https://github.com/robinkelvin/fx-streak-scanner/releases/latest">https://github.com/robinkelvin/fx-streak-scanner/releases/latest</a></p>
-  <p>They download the file for their system and follow the same steps above. It’s free and
-     runs only on their machine — no sign-up, and none of their data leaves their computer.</p>
+  <p>They download the file for their system and follow the same steps. It’s free and runs only on
+     their machine — no sign-up, and none of their data leaves their computer.</p>
 
   <h2><span class="ic">🩹</span>If something’s off</h2>
   <table>
     <tr><th>Symptom</th><th>Fix</th></tr>
-    <tr><td>Page won’t load</td><td>Give it ~10 seconds on first run (it’s fetching data), then refresh <code>http://localhost:8777</code>.</td></tr>
+    <tr><td>Window is blank at first</td><td>Give it ~10 seconds on first run (it’s fetching the week’s data), it fills in by itself.</td></tr>
     <tr><td>Windows SmartScreen warning</td><td><b>More info → Run anyway.</b> The app is open-source and unsigned.</td></tr>
-    <tr><td>Mac “cannot be opened”</td><td>Right-click the <code>.command</code> → <b>Open</b> (not double-click) the first time.</td></tr>
-    <tr><td>“Port already in use”</td><td>It’s already running in another window, or change <code>"port"</code> in <code>config.json</code>.</td></tr>
-    <tr><td>Firewall prompt</td><td>Allow it — it only serves to your own computer.</td></tr>
+    <tr><td>Mac “cannot be opened / unidentified developer”</td><td>Right-click the app → <b>Open</b> (not double-click) the first time only.</td></tr>
+    <tr><td>Update button does nothing</td><td>Check your internet, or just download the newest installer from the Releases link above.</td></tr>
   </table>
 
   <div class="foot">
-    FX Streak Scanner v1.1.0 · github.com/robinkelvin/fx-streak-scanner ·
+    FX Streak Scanner v2.0.0 · github.com/robinkelvin/fx-streak-scanner ·
     A charting shortlist tool, not financial advice. Always do your own analysis.
   </div>
 
