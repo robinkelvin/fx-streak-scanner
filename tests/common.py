@@ -165,6 +165,41 @@ def call(method, path, body=None, headers=None):
         c.close()
 
 
+WEB = "msedgewebview2.exe" if sys.platform == "win32" else "com.apple.WebKit"
+
+
+def programs():
+    """{number: (number of its parent, name)} of all that run on this computer"""
+    if sys.platform != "win32":
+        rows = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True).stdout.splitlines()]
+        return {int(r[0]): (int(r[1]), r[2]) for r in rows if len(r) == 3}
+    from ctypes import Structure, WinDLL, byref, c_size_t, c_wchar, sizeof, wintypes as w
+
+    class Entry(Structure):
+        _fields_ = [("size", w.DWORD), ("used", w.DWORD), ("pid", w.DWORD), ("heap", c_size_t), ("module", w.DWORD), ("threads", w.DWORD),
+                    ("parent", w.DWORD), ("priority", w.LONG), ("flags", w.DWORD), ("name", c_wchar * 260)]
+    kernel, entry, found = WinDLL("kernel32"), Entry(size=sizeof(Entry)), {}
+    kernel.CreateToolhelp32Snapshot.restype = w.HANDLE
+    handle = w.HANDLE(kernel.CreateToolhelp32Snapshot(2, 0))
+    more = kernel.Process32FirstW(handle, byref(entry))
+    while more:
+        found[entry.pid] = (entry.parent, entry.name)
+        more = kernel.Process32NextW(handle, byref(entry))
+    kernel.CloseHandle(handle)
+    return found
+
+
+def helpers(pid):
+    """The programs that draw this program's page. Other programs have a page inside too, and theirs do not count."""
+    if sys.platform == "win32":
+        everything, mine = programs(), [pid]
+        for p in mine:                                        # grows meanwhile: children of children
+            mine += [c for c, (parent, name) in everything.items() if parent == p and name == WEB and c not in mine]
+        return mine[1:]
+    out = subprocess.run(["launchctl", "print", f"pid/{pid}"], capture_output=True, text=True).stdout
+    return [int(p) for p in re.findall(rf"^\s+(\d+)\s+\S+\s+{re.escape(WEB)}\.", out, re.M) if int(p)]
+
+
 def memory(*pids):
     """MB in use"""
     if sys.platform == "win32":                               # "python.exe","1234","Console","1","12,345 K"

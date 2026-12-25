@@ -15,7 +15,7 @@ import tempfile
 import time
 import traceback
 
-from common import DATA, ROOT, Yahoo, memory
+from common import DATA, ROOT, WEB, Yahoo, helpers, memory, programs
 import paths
 import scanner
 import window_test as window
@@ -91,7 +91,7 @@ class App:
     """A running copy with its own data folder. Without internet unless online: its proxy is an address where nobody listens."""
 
     def __init__(self, program, data, online=False):
-        self.data, self.helpers = data, set(window.web())
+        self.data = data
         env = {k: v for k, v in os.environ.items() if k != "FXS_DATA_DIR"}
         env |= {"FXS_DATA_DIR": data} if data else {}
         env |= {} if online else {"HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"}
@@ -119,22 +119,25 @@ class App:
         return None
 
     def pids(self):
-        return [self.run.pid, *(p for p in window.web() if p not in self.helpers)]
+        return [self.run.pid, *helpers(self.run.pid)]
 
     def close(self):
-        """(exit code, seconds until it was gone, helper programs left behind)"""
-        start = time.time()
+        """(whether it was gone at once, together with its helpers; what happened)"""
+        mine, start = helpers(self.run.pid), time.time()
         ask_to_close(self.run.pid)
         try:
             code = self.run.wait(20)
         except subprocess.TimeoutExpired:
             self.run.kill()
-            return "had to be stopped", 20, 0
-        took = round(time.time() - start, 1)
-        end = time.time() + 5
-        while (left := len(self.pids()) - 1) and time.time() < end:
+            return False, "had to be stopped"
+        took, end = time.time() - start, time.time() + 5
+        while True:
+            running = {p: os.path.basename(name) for p, (_, name) in programs().items() if WEB in name}
+            left = [name for p, name in running.items() if p in mine]
+            if not left or time.time() > end:
+                break
             time.sleep(.1)
-        return code, took, left
+        return code == 0 and took < 4 and bool(mine) and not left, f"code {code}, {took:.1f} s, {len(left)} of {len(mine)} helpers left {left or ''} ({len(running) - len(left)} of other programs)"
 
 
 def home():
@@ -193,8 +196,7 @@ def prepared(program):
     if WINDOWS:
         again = subprocess.run([program], env={**os.environ, "FXS_DATA_DIR": DATA}, timeout=30).returncode
         check("a second start shows the first window", again == 0 and app.run.poll() is None and len(windows(app.run.pid)) >= 1)
-    code, took, left = app.close()
-    check("it closes at once and leaves nothing running", code == 0 and took < 4 and not left, f"code {code}, {took} s, {left} left")
+    check("it closes at once and leaves nothing running", *app.close())
     check("nothing went wrong meanwhile", "error" not in app.log() and "window:" not in app.log(), app.log().splitlines())
     if WINDOWS:                     # macOS sees to this itself
         first = App(program, DATA)
@@ -214,8 +216,7 @@ def offline(program):
     told = app.until(lambda: "offline" in app.log(), 60)
     time.sleep(1)
     check("without internet it says so and stays open", told and windows(app.run.pid) and app.run.poll() is None and "page error" not in app.log(), f"after {told} s", app.log().splitlines())
-    code, took, _ = app.close()
-    check("and still closes at once", code == 0 and took < 4, f"{took} s")
+    check("and still closes at once", *app.close())
     shutil.rmtree(data, ignore_errors=True)
 
 
@@ -235,7 +236,7 @@ def online(program):
         snap = paths.read_json(os.path.join(folder, "prices", "scan.json"), {})
         check("real prices arrive over a secure connection", "page ready" in log and len(snap.get("pairs", [])) == 3,
               [(p["name"], p["price"], p["week"], p["stretch"]) for p in snap.get("pairs", [])], log.splitlines())
-    app.close()
+    check("and closes at once after that", *app.close())
     if data:
         shutil.rmtree(data, ignore_errors=True)
 
@@ -312,7 +313,6 @@ if __name__ == "__main__":
     began, place = time.time(), os.path.join(tempfile.mkdtemp(prefix="fxs-app-"), "FX Streak Scanner")
     if window.SHOTS:
         os.makedirs(window.SHOTS, exist_ok=True)
-    window.web()
     try:
         paths.ensure_config()
         Yahoo()

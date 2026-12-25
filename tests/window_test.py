@@ -13,7 +13,7 @@ import traceback
 
 T0 = time.time()
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-from common import DATA, ROOT, Yahoo, memory  # noqa: E402
+from common import DATA, ROOT, Yahoo, helpers, memory  # noqa: E402
 import webview  # noqa: E402
 
 import desktop  # noqa: E402
@@ -101,10 +101,6 @@ if WINDOWS:
             user.keybd_event(k, user.MapVirtualKeyW(k, 0), 2 | (1 if k == 0x2E else 0), 0)
         time.sleep(.15)
 
-    def web():
-        out = subprocess.run(["tasklist", "/fi", "imagename eq msedgewebview2.exe", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout
-        return [int(line.split('","')[1]) for line in out.splitlines() if "msedgewebview2" in line]
-
     def picture(name):
         import clr
         clr.AddReference("System.Drawing")
@@ -172,13 +168,6 @@ else:
                     what, (0, 0), flags, AppKit.NSProcessInfo.processInfo().systemUptime(), native().window.windowNumber(), None, typed if alt else plain, plain, False, code))
         on_main(go)
         time.sleep(.15)
-
-    def web(before=[]):
-        """WebKit's helper programs that were not there when the test began"""
-        pids = [int(line.split()[0]) for line in subprocess.run(["ps", "-axo", "pid=,comm="], capture_output=True, text=True).stdout.splitlines() if "com.apple.WebKit" in line]
-        if not before:
-            before.append(set(pids))
-        return [p for p in pids if p not in before[0]]
 
     def picture(name):
         got, box = threading.Event(), []
@@ -382,7 +371,7 @@ def use():
     beats = sorted(js("const b = beats; window.beats = null; return b"))
     check("the chart moves smoothly", beats[len(beats) // 2] < 40 and beats[int(len(beats) * .95)] < 120, f"{1000 / beats[len(beats) // 2]:.0f} pictures per second, 19 of 20 within {beats[int(len(beats) * .95)]:.0f} ms")
     until("return !st.scanning")
-    before, real, asked = (memory(os.getpid()), memory(*web()), js("return document.querySelectorAll('*').length")), server.bars, []
+    before, real, asked = (memory(os.getpid()), memory(*helpers(os.getpid())), js("return document.querySelectorAll('*').length")), server.bars, []
     server.bars = lambda query: asked.append(query) or real(query)
     js("""window.round = 0; (async () => { const l = S.pairs.map(p => p.symbol).slice(0, 28);
       for (; round < 200; round++) { pick(l[round % l.length]); if (round % 5 === 0) document.querySelector(`[data-f="${['W', 'D', '4H'][round % 3]}"]`).click(); if (round % 20 === 0) { go('evidence'); go('week'); } await new Promise(r => setTimeout(r, 40)); }
@@ -395,7 +384,7 @@ def use():
         time.sleep(.05)
     late = time.time() - late
     time.sleep(1)
-    after = memory(os.getpid()), memory(*web()), js("return document.querySelectorAll('*').length")
+    after = memory(os.getpid()), memory(*helpers(os.getpid())), js("return document.querySelectorAll('*').length")
     check("200 quick changes of pair", js("return round") == 200 and js("return shown === sel + 'W'") and late < 2 and after[0] - before[0] < 80 and after[2] < before[2] * 1.3,
           f"last chart after {late:.1f} s, {len(asked)} charts asked for, app {before[0]} -> {after[0]} MB, web page {before[1]} -> {after[1]} MB, elements {before[2]} -> {after[2]}")
 
@@ -447,7 +436,6 @@ if __name__ == "__main__":
             sys.exit("The screen is locked or asleep, and macOS draws nothing then. Unlock it and try again.")
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
-    web()
     Yahoo()
     server.leave = leave
     threading.Thread(target=run, daemon=True).start()
