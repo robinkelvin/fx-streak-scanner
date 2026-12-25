@@ -260,11 +260,12 @@ def use():
     check("candles are painted", min(painted.values()) > 200, painted)
     check("nothing is cut off", js("return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.bar, .pens, .dock, .pane')].every(e => { const r = e.getBoundingClientRect(); return r.width > 20 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 })"),
           js("return Object.fromEntries(['nav', '.side', '.bar', '.pens', '.pane', '.dock'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, [r.left, r.top, r.width, r.height].map(Math.round)] }))"))
-    cut = js("""const work = document.querySelector('.work'), s = document.createElement('span'), bad = [];
-      s.textContent = '10.67651'; s.style.cssText = 'position:absolute;font-variant-numeric:tabular-nums'; document.body.append(s);
-      for (let w = 500; w <= 1200; w += 10) { work.style.width = w + 'px'; for (const b of document.querySelectorAll('.lv input')) { const c = getComputedStyle(b); s.style.fontSize = c.fontSize;
-        if (b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) < s.getBoundingClientRect().width) bad.push(w); } }
-      work.style.width = ''; s.remove(); return [...new Set(bad)]""")
+    cut = js("""const work = document.querySelector('.work'), boxes = [...document.querySelectorAll('.lv input')], was = boxes.map(b => b.value), bad = [];
+      const narrow = b => b.scrollWidth > b.clientWidth;                          /* the browser's own answer; its clientWidth differs between Windows and macOS */
+      for (const b of boxes) b.value = '10.67651';
+      for (let w = 500; w <= 1200; w += 10) { work.style.width = w + 'px'; if (boxes.some(narrow)) bad.push(w); }
+      work.style.width = ''; boxes[0].style.width = '50px'; if (!narrow(boxes[0])) bad.push('not even 50 px is too narrow');
+      boxes[0].style.width = ''; boxes.forEach((b, i) => b.value = was[i]); return bad""")
     check("the longest price fits into its box, however wide the window is", not cut, cut)
 
     # Fibonacci, with its shortcut and two clicks near a high and a low
