@@ -4,7 +4,7 @@ const STR = {
   week: ["This week", "本周机会"], pairs: ["All pairs", "全部货币对"], journal: ["Journal", "交易记录"], evidence: ["Evidence", "历史回测"],
   refresh: ["Refresh prices", "刷新行情"], scanning: ["Scanning {a} of {b}", "正在扫描 {a}/{b}"],
   updated: ["Updated {a}", "更新时间：{a}"], scanFail: ["Update failed. Showing older prices.", "更新失败，目前显示的是旧行情"],
-  missing: ["{a} pairs did not load", "有 {a} 个货币对没有数据"],
+  missing: ["No prices for {a}", "没有拿到行情：{a}"],
   update: ["Update to {a}", "升级到 {a}"], updating: ["Opening download…", "正在打开下载…"], updFail: ["Update failed", "升级失败"],
   err_offline: ["Yahoo Finance cannot be reached. Check your internet connection.", "连不上 Yahoo 财经，请检查网络。"], err_limited: ["Yahoo Finance is limiting requests. The app tries again in 10 minutes.", "Yahoo 财经暂时限制了访问，程序会在 10 分钟后重试。"],
   first: ["Loading 20 years of weekly prices", "首次启动，正在下载 20 年的周线行情"], firstSub: ["This takes about 20 seconds the first time.", "大约需要 20 秒，以后会快很多。"],
@@ -42,7 +42,7 @@ const STR = {
   plan: ["Trade plan", "交易计划"], buy: ["Buy", "做多"], sell: ["Sell", "做空"], entry: ["Entry", "进场"], stop: ["Stop", "止损"], target: ["Target", "止盈"],
   balance: ["Account", "账户资金"], ccy: ["Currency", "账户币种"], risk: ["Risk %", "单笔风险 %"], lots: ["lots", "手"],
   sizeSub: ["Risks {a} to make {b}. Breaks even at a {c} win rate.", "打到止损亏 {a}，打到止盈赚 {b}。按这个盈亏比，长期胜率要超过 {c} 才能赚钱。"], rr: ["Reward to risk", "盈亏比"], pips: ["pips", "点"],
-  badPlan: ["Stop and target must be on opposite sides of the entry.", "止损和止盈要分别放在进场价的两边。"], tooSmall: ["Risk is too small for 0.01 lots with this stop.", "按这个止损距离，风险金额连 0.01 手都不够。"],
+  badPlan: ["Stop and target must be on opposite sides of the entry.", "止损和止盈要分别放在进场价的两边。"], tooSmall: ["Risk is too small for 0.01 lots with this stop.", "按这个止损距离，风险金额连 0.01 手都不够。"], noRate: ["There is no {a} exchange rate right now, so the lots cannot be calculated. Refresh the prices.", "现在没有 {a} 的汇率，算不出手数，请刷新行情再试。"],
   hint: ["Drag the lines on the chart, or right-click a price.", "可以直接拖动图上的线，或在某个价位点右键。"], setTo: ["Set {a} to {b}", "{a}设为 {b}"], note: ["Why this trade?", "为什么做这一单？"], save: ["Save plan", "保存计划"], saved: ["Saved to journal", "已存入交易记录"], reset: ["Reset levels", "恢复默认价位"],
 
   search: ["Search a pair or currency", "搜索货币，例如 JPY"], all: ["All", "全部"], major: ["USD majors", "美元直盘"], cross: ["Crosses", "交叉盘"], exotic: ["Exotics", "冷门货币"],

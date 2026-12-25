@@ -18,6 +18,7 @@ import webview  # noqa: E402
 
 import desktop  # noqa: E402
 import paths  # noqa: E402
+import selfupdate  # noqa: E402
 import server  # noqa: E402
 
 WINDOWS = sys.platform == "win32"
@@ -258,6 +259,9 @@ def use():
     painted = js("""const c = graph.chart.takeScreenshot(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = { up: 0, down: 0 };
       for (let i = 0; i < d.length; i += 4) { if (d[i] === 8 && d[i + 1] === 153) n.up++; if (d[i] === 242 && d[i + 1] === 54) n.down++; } return n""")
     check("candles are painted", min(painted.values()) > 200, painted)
+    until("return !st.scanning")
+    check("a pair without prices does not stop the others, and is named", js("return S.pairs.length > 100 && S.errors.length === 1 && document.querySelector('#status').textContent.endsWith('No prices for ' + S.errors[0].name)"),
+          js("return [S.pairs.length, S.errors, document.querySelector('#status').textContent]"))
     check("nothing is cut off", js("return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.bar, .pens, .dock, .pane')].every(e => { const r = e.getBoundingClientRect(); return r.width > 20 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 })"),
           js("return Object.fromEntries(['nav', '.side', '.bar', '.pens', '.pane', '.dock'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, [r.left, r.top, r.width, r.height].map(Math.round)] }))"))
     cut = js("""const work = document.querySelector('.work'), boxes = [...document.querySelectorAll('.lv input')], was = boxes.map(b => b.value), bad = [];
@@ -358,6 +362,39 @@ def use():
         if language == "zh":
             time.sleep(.4)
             sketch("2-chinese")
+
+    # The page keeps asking for news. Its answer may come between pressing and releasing the mouse, and that must not cost the click
+    selfupdate.install = lambda: time.sleep(1) or {"ok": True, "quit": False}
+    js("window.hits = []; document.addEventListener('click', e => hits.push(e.target.closest('button')?.id || e.target.closest('button')?.dataset.v), true); upd = { update_available: true, latest: '9.9.9' }; shell()")
+    for what in ("[data-v=journal]", "[data-v=week]", "#lang", "#lang", "#upd"):
+        x, y = js(f"return T.mid({json.dumps(what)})")
+        mouse("move", x, y), mouse("down", x, y), time.sleep(.05)
+        js("shell()")
+        mouse("up", x, y), time.sleep(.2)
+    check("no click gets lost while the page asks for news", js("return hits") == ["journal", "week", "lang", "lang", "upd"], js("return hits"))
+    busy = js("shell(); const b = document.querySelector('#upd'); return [b.textContent, b.disabled]")
+    until("const b = document.querySelector('#upd'); return !b.disabled && b.textContent.includes('9.9.9')")
+    check("the update button says what it is doing, and only then takes another click", busy == ["Opening download…", True], busy)
+    js("upd = null; shell()")
+
+    # What rarely happens: nothing may stop the page, and no text may be missing
+    bad = js(r"""const copy = o => JSON.parse(JSON.stringify(o)), was = { S, J, st, upd, LANG, view }, bad = [];
+      const trade = (status, r) => ({ id: status, symbol: "EURUSD=X", name: "EUR/USD", side: 1, entry: 1.1, stop: 1.09, target: 1.12, lots: .1, note: "n", why: "high", opened: "2026-12-01", status, closed: r == null ? null : "2026-12-10", exit: r == null ? null : 1.1, r });
+      const states = {
+        "first scan": () => { S = null; st.scanning = true; }, "first scan, offline": () => { S = null; st.error = "offline"; }, scanning: () => { st.scanning = true; }, limited: () => { st.error = "limited"; }, failed: () => { st.error = "<b>x</b>"; },
+        "nine pairs missing": () => { S.errors = S.pairs.slice(0, 9); }, "no rates": () => { S.usd = { USD: 1 }; }, "old prices": () => S.pairs.forEach(p => { p.late = true; p.noisy = 3; p.run = p.dir = 0; }),
+        "nothing to do": () => S.pairs.forEach(p => { p.list = "quiet"; }), "one medium": () => S.pairs.forEach((p, i) => { p.list = i ? "streak" : "medium"; }), "one theme": () => { S.theme = { ccy: "JPY", side: "sell", count: 5, of: 6 }; },
+        "no evidence": () => Object.values(S.evidence.rows).forEach(r => { r.win = r.net = r.t = null; }), trades: () => { J = [trade("open", null), trade("target", 2), trade("stopped", -1), trade("manual", 0)]; },
+        update: () => { upd = { update_available: true, latest: "9.9.9" }; }, "no update": () => { upd = { update_available: false, current: "9.9.8" }; },
+      };
+      for (const [name, change] of Object.entries(states)) for (LANG of ["en", "zh"]) for (view of ["week", "pairs", "journal", "evidence"]) {
+        S = copy(was.S); J = []; upd = null; st = { ...was.st, scanning: false, error: null }; change();
+        try { render(); const odd = /undefined|NaN|null|Infinity|\{\w\}|\[object|&#/.exec(document.body.innerText); if (odd) bad.push([name, LANG, view, odd[0]]); } catch (e) { bad.push([name, LANG, view, String(e)]); }
+      }
+      ({ S, J, st, upd, LANG, view } = was); render(); return bad""")
+    check("nothing that rarely happens stops the page", not bad, bad)
+    said = js("const rate = S.usd.JPY, mine = cfg.currency; cfg.currency = 'JPY'; delete S.usd.JPY; sized(); const said = $('#out').innerText; S.usd.JPY = rate; cfg.currency = mine; sized(); return said")
+    check("without an exchange rate it does not guess the lots", "JPY" in said and not any(c.isdigit() for c in said), said)
 
     # Finding a pair, saving a plan with a hostile note, and the journal
     press("[data-v=pairs]"), press("#q")
@@ -460,7 +497,7 @@ if __name__ == "__main__":
             sys.exit("The screen is locked or asleep, and macOS draws nothing then. Unlock it and try again.")
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
-    Yahoo()
+    Yahoo().unknown = {"USDTHB=X"}
     server.leave = leave
     threading.Thread(target=run, daemon=True).start()
     threading.Timer(240, lambda: (print("FAILED: took too long", flush=True), os._exit(2))).start()

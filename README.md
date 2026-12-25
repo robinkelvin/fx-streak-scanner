@@ -106,7 +106,7 @@ Everything you'd want to tune lives in your per-user `config.json` (no code edit
 
 | Key | Meaning |
 |-----|---------|
-| `pairs` | Which pairs to scan (Yahoo symbol + display name). Add/remove freely. |
+| `pairs` | Which pairs to scan (Yahoo symbol + display name). Add/remove freely, but keep the dollar pairs you need for sizing: USD/JPY, for example, if you trade EUR/JPY or have a yen account. |
 | `doji_body_pct` | A week whose body is smaller than this fraction of its range is a doji and breaks the streak. Default **0.1** (10%); set **0** to disable. |
 | `rescan_hours` | How often it refreshes prices. It also scans right after each weekly close. Default **6**. |
 | `port` | Local port the app's in-process server binds (127.0.0.1 only). Default **8777**. |

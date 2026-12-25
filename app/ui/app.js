@@ -34,15 +34,18 @@ const by = l => S.pairs.filter(p => p.list === l), cur = () => S.pairs.find(p =>
 
 /* ---------- shell ---------- */
 const problem = () => h(STR["err_" + st.error] ? t("err_" + st.error) : st.error);
+/* Writes only what has changed. The page asks for news all the time, and a button that is renewed
+   between pressing and releasing the mouse never gets the click. */
+const write = (s, html) => { const e = $(s); if (e.html !== html) e.innerHTML = e.html = html; };
 function shell() {
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
   const open = J.filter(r => r.status === "open").length;
   const n = { week: S ? by("high").length + by("medium").length : "", pairs: S ? S.pairs.length : "", journal: open || "", evidence: "" };
-  $("#tabs").innerHTML = Object.keys(n).map(k => `<button data-v="${k}" ${view === k ? 'aria-current="page"' : ""}><span>${t(k)}</span><span class="num">${n[k]}</span></button>`).join("");
-  $("#scan").textContent = t("refresh"); $("#scan").disabled = !!st.scanning;
-  $("#lang").textContent = LANG === "zh" ? "English" : "中文";
-  $("#status").textContent = st.scanning ? t("scanning", { a: st.done, b: st.total || "…" }) : st.error && S ? STR["err_" + st.error] ? problem() : t("scanFail") : S ? t("updated", { a: when(S.generated, { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) + (S.errors.length ? dot() + t("missing", { a: S.errors.length }) : "") : "";
-  $("#ver").innerHTML = !upd ? "" : upd.update_available ? `<button class="link" id="upd">${t("update", { a: h(upd.latest) })}</button>` : "v" + h(upd.current);
+  write("#tabs", Object.keys(n).map(k => `<button data-v="${k}" ${view === k ? 'aria-current="page"' : ""}><span>${t(k)}</span><span class="num">${n[k]}</span></button>`).join(""));
+  write("#scan", t("refresh")); $("#scan").disabled = !!st.scanning;
+  write("#lang", LANG === "zh" ? "English" : "中文");
+  write("#status", st.scanning ? t("scanning", { a: st.done, b: st.total || "…" }) : st.error && S ? STR["err_" + st.error] ? problem() : t("scanFail") : S ? t("updated", { a: when(S.generated, { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) + (S.errors.length ? " · " + t("missing", { a: names(S.errors) }) : "") : "");
+  write("#ver", !upd ? "" : upd.update_available ? `<button class="link" id="upd">${t("update", { a: h(upd.latest) })}</button>` : "v" + h(upd.current));
 }
 function render() {
   main.className = S && view === "week" ? "weekly" : "";
@@ -84,9 +87,9 @@ function defaults(p, side = p.side) {
 function size(p, d) {
   const e = +d.entry, s = +d.stop, g = +d.target, risk = d.side * (e - s), gain = d.side * (g - e);
   if (!(risk > 0 && gain > 0 && s > 0)) return { bad: "badPlan" };
-  const quote = p.symbol.slice(3, 6), perLot = 1e5 * (S.usd[quote] || 0) / (S.usd[cfg.currency] || 1);
+  const quote = p.symbol.slice(3, 6), perLot = 1e5 * S.usd[quote] / S.usd[cfg.currency], unknown = [cfg.currency, quote].find(c => !S.usd[c]);      // never guess a rate: the lots would be wrong
   const lots = Math.floor(cfg.balance * cfg.risk / 100 / (risk * perLot) * 100 + 1e-6) / 100;
-  return { lots, loss: lots * risk * perLot, win: lots * gain * perLot, rr: gain / risk, rp: risk / p.pip, gp: gain / p.pip, bad: lots > 0 && isFinite(lots) ? null : "tooSmall" };
+  return { lots, loss: lots * risk * perLot, win: lots * gain * perLot, rr: gain / risk, rp: risk / p.pip, gp: gain / p.pip, unknown, bad: unknown ? "noRate" : lots > 0 && isFinite(lots) ? null : "tooSmall" };
 }
 function detail() {
   const p = cur(), d = drafts[sel] ||= defaults(p), r = S.evidence.rows[statFor(p)];
@@ -142,7 +145,7 @@ const corner = () => { const l = $("#leg"); return l ? [l.offsetLeft + l.offsetW
 /* What the inputs say, turned into lots, money and lines on the chart. */
 function sized() {
   const p = cur(), d = drafts[sel], z = size(p, d), n = v => Math.round(v).toLocaleString("en-US"), ok = z.bad !== "badPlan", cash = ok && !z.bad;
-  $("#out").innerHTML = z.bad ? `<p class="warn">${t(z.bad)}</p>` : `<div class="size"><b>${z.lots.toFixed(2)}</b><span>${t("lots")}</span><span class="end">${t("rr")} <b>${z.rr.toFixed(1)}</b></span></div><p class="soft">${t("sizeSub", { a: money(z.loss), b: money(z.win), c: pct(1 / (1 + z.rr)) })}</p>`;
+  $("#out").innerHTML = z.bad ? `<p class="warn">${t(z.bad, { a: h(z.unknown) })}</p>` : `<div class="size"><b>${z.lots.toFixed(2)}</b><span>${t("lots")}</span><span class="end">${t("rr")} <b>${z.rr.toFixed(1)}</b></span></div><p class="soft">${t("sizeSub", { a: money(z.loss), b: money(z.win), c: pct(1 / (1 + z.rr)) })}</p>`;
   $("#save").disabled = !!z.bad;
   $("#d-stop").textContent = ok ? `${n(z.rp)} ${t("pips")}` : ""; $("#d-target").textContent = ok ? `${n(z.gp)} ${t("pips")}` : "";
   if (bars[sel + frame]) graph.plan({ entry: +d.entry, stop: +d.stop, target: +d.target, ok, atr: p.atr, pips: t("pips"), label: {
@@ -277,7 +280,14 @@ document.addEventListener("click", async e => {
   }
   else if (b.id === "scan") { await post("/api/scan"); st.scanning = true; shell(); tick(); }
   else if (b.id === "lang") { LANG = cfg.lang = LANG === "zh" ? "en" : "zh"; saveCfg(); render(); }
-  else if (b.id === "upd") { b.textContent = t("updating"); const r = await post("/api/update-apply").catch(() => ({})); if (!r.ok) b.textContent = t("updFail"); }
+  else if (b.id === "upd") {
+    const name = b.textContent;
+    b.disabled = true; b.textContent = t("updating");
+    const r = await post("/api/update-apply").catch(() => ({}));
+    if (r.quit) return;                                          // Windows: the app closes now and the installer takes over
+    if (!r.ok) { b.textContent = t("updFail"); await new Promise(done => setTimeout(done, 5000)); }
+    b.textContent = name; b.disabled = false;
+  }
 });
 document.addEventListener("input", e => {
   const k = e.target.id;
