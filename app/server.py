@@ -27,6 +27,7 @@ import os
 import re
 import secrets
 import socketserver
+import sys
 import threading
 import time
 import urllib.parse
@@ -266,6 +267,11 @@ class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = os.name != "nt"     # on Windows this would allow port sharing
     daemon_threads = True
     request_queue_size = 64                   # the page asks for everything at once, and Windows refuses what does not fit
+
+    def handle_error(self, request, client_address):
+        error = sys.exc_info()[1]
+        if not isinstance(error, OSError):    # the page hung up: that is normal
+            paths.log(f"server: {error!r}")
 
 
 def start_background(preferred_port=None):

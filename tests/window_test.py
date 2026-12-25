@@ -382,7 +382,8 @@ def use():
     beats = sorted(js("const b = beats; window.beats = null; return b"))
     check("the chart moves smoothly", beats[len(beats) // 2] < 40 and beats[int(len(beats) * .95)] < 120, f"{1000 / beats[len(beats) // 2]:.0f} pictures per second, 19 of 20 within {beats[int(len(beats) * .95)]:.0f} ms")
     until("return !st.scanning")
-    before = memory(os.getpid()), memory(*web()), js("return document.querySelectorAll('*').length")
+    before, real, asked = (memory(os.getpid()), memory(*web()), js("return document.querySelectorAll('*').length")), server.bars, []
+    server.bars = lambda query: asked.append(query) or real(query)
     js("""window.round = 0; (async () => { const l = S.pairs.map(p => p.symbol).slice(0, 28);
       for (; round < 200; round++) { pick(l[round % l.length]); if (round % 5 === 0) document.querySelector(`[data-f="${['W', 'D', '4H'][round % 3]}"]`).click(); if (round % 20 === 0) { go('evidence'); go('week'); } await new Promise(r => setTimeout(r, 40)); }
       document.querySelector('[data-f=W]').click(); })().catch(e => { window.round = String(e.stack); })""")
@@ -396,7 +397,7 @@ def use():
     time.sleep(1)
     after = memory(os.getpid()), memory(*web()), js("return document.querySelectorAll('*').length")
     check("200 quick changes of pair", js("return round") == 200 and js("return shown === sel + 'W'") and late < 2 and after[0] - before[0] < 80 and after[2] < before[2] * 1.3,
-          f"last chart after {late:.1f} s, app {before[0]} -> {after[0]} MB, web page {before[1]} -> {after[1]} MB, elements {before[2]} -> {after[2]}")
+          f"last chart after {late:.1f} s, {len(asked)} charts asked for, app {before[0]} -> {after[0]} MB, web page {before[1]} -> {after[1]} MB, elements {before[2]} -> {after[2]}")
 
     # The diary must be clean up to here. Then try to break the page's own rules.
     with open(paths.LOG_PATH, encoding="utf-8") as f:

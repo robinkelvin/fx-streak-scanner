@@ -173,10 +173,11 @@ function candles(fresh) {
   sized(); legend();
 }
 async function load(live) {
-  const s = sel, f = frame, r = await get(`/api/bars?symbol=${encodeURIComponent(s)}&frame=${f}${live ? "&live=1" : ""}`).catch(() => null);
-  if (!r?.bars || s !== sel || f !== frame) return;
+  const s = sel, f = frame, kept = bars, r = await get(`/api/bars?symbol=${encodeURIComponent(s)}&frame=${f}${live ? "&live=1" : ""}`).catch(() => null);
+  if (!r?.bars) return;
+  if (r.bars.length || live) kept[s + f] = r;                // also when the user has moved on: they may come back
+  if (s !== sel || f !== frame) return;
   if (r.price) cur().price = r.price;
-  if (r.bars.length || live) bars[s + f] = r;
   if (view === "week" && $("#plot")) candles();
 }
 async function open() {
