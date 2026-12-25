@@ -285,7 +285,8 @@ def from_public_version():
     import winreg
 
     import selfupdate
-    name, repo = "FXStreakScanner-Setup-2.0.3.exe", "robinkelvin/fx-streak-scanner"
+    selfupdate.SETUP, repo = "FXStreakScanner-Setup-{version}.exe", "robinkelvin/fx-streak-scanner"       # as it was called then
+    name = selfupdate.SETUP.format(version="2.0.3")
     public = selfupdate.download(repo, {"tag_name": "v2.0.3", "assets": [{
         "name": name, "size": 12980127, "digest": "sha256:18e811a6c34577711003db983f616a574bc2d0abaf0d6f3580a2186b5e097cbe",
         "browser_download_url": f"https://github.com/{repo}/releases/download/v2.0.3/{name}"}]})

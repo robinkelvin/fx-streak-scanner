@@ -345,9 +345,9 @@ def use():
         for v in ("pairs", "journal", "evidence", "week"):
             press(f"[data-v={v}]")
             time.sleep(.1)
-            words, fits = js("return document.body.innerText"), js("return document.documentElement.scrollWidth <= innerWidth && document.documentElement.lang.slice(0, 2)")
+            words, inside, fits = js("return document.body.innerText"), js("return document.querySelector('#main').innerText.length"), js("return document.documentElement.scrollWidth <= innerWidth && document.documentElement.lang.slice(0, 2)")
             bad = [x for x in ("undefined", "NaN", "null", "{a}", "{b}", "[object") if x in words]
-            check(f"{v} in {language}", fits == language and not bad and len(words) > 150, bad or f"{len(words)} letters")
+            check(f"{v} in {language}", fits == language and not bad and inside > 60, bad or f"{inside} letters")
         if language == "zh":
             time.sleep(.4)
             sketch("2-chinese")
