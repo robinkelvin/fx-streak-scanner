@@ -148,14 +148,17 @@ def size(folder):
 
 # ---------------------------------------------------------------- the test
 
+SETUP = os.path.join(ROOT, "dist", f"FXStreakScanner-Setup-{VERSION}.exe")
+QUIET = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"]
+
+
 def install(folder):
     """Returns the program."""
     if WINDOWS:
-        setup = os.path.join(ROOT, "dist", f"FXStreakScanner-Setup-{VERSION}.exe")
         start = time.time()
-        code = subprocess.run([setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", f"/DIR={folder}", f"/LOG={folder}.log"], timeout=120).returncode
+        code = subprocess.run([SETUP, *QUIET, f"/DIR={folder}"], timeout=120).returncode
         program = os.path.join(folder, "FXStreakScanner.exe")
-        check("the installer works", code == 0 and os.path.exists(program), f"{os.path.getsize(setup) / 1e6:.0f} MB, installed {size(folder)} in {time.time() - start:.0f} s")
+        check("the installer works", code == 0 and os.path.exists(program), f"{os.path.getsize(SETUP) / 1e6:.0f} MB, installed {size(folder)} in {time.time() - start:.0f} s")
         return program
     pack = os.path.join(ROOT, "dist", f"FXStreakScanner-macos-{VERSION}.zip")
     subprocess.run(["ditto", "-x", "-k", pack, folder], check=True)
@@ -257,12 +260,52 @@ def only_windows(program, folder):
     print("       ", windows(app.run.pid))
     check("without WebView2 it opens in the browser and explains why", told and any(t == TITLE for _, t, _ in windows(app.run.pid)), app.close())
 
-    subprocess.run([glob.glob(os.path.join(folder, "unins*.exe"))[0], "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], timeout=60)
+    subprocess.run([glob.glob(os.path.join(folder, "unins*.exe"))[0], *QUIET[:3]], timeout=60)
     end = time.time() + 20
     while os.path.exists(program) and time.time() < end:
         time.sleep(.2)
     check("uninstalling removes the program and keeps the trader's files", not os.path.exists(program) and (not CI or os.path.exists(os.path.join(home(), "config.json"))),
           os.listdir(folder) if os.path.exists(folder) else "folder gone")
+
+
+def from_public_version():
+    """What people with version 2.0.3 do: they press Update, and their app starts this installer while it is still open.
+    Uses the normal folders, so only for the test machines."""
+    import winreg
+
+    import selfupdate
+    name, repo = "FXStreakScanner-Setup-2.0.3.exe", "robinkelvin/fx-streak-scanner"
+    public = selfupdate.download(repo, {"tag_name": "v2.0.3", "assets": [{
+        "name": name, "size": 12980127, "digest": "sha256:18e811a6c34577711003db983f616a574bc2d0abaf0d6f3580a2186b5e097cbe",
+        "browser_download_url": f"https://github.com/{repo}/releases/download/v2.0.3/{name}"}]})
+    shutil.rmtree(home())
+    subprocess.run([public, *QUIET], timeout=120, check=True)
+    folder, config = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "FXStreakScanner"), os.path.join(home(), "config.json")
+    program, diary = os.path.join(folder, "FXStreakScanner.exe"), os.path.join(tempfile.gettempdir(), "update.log")
+    old = App(program, None, online=True)
+    old.until(lambda: windows(old.run.pid) and os.path.exists(config), 60)
+    print("        open:", [t for _, t, _ in windows(old.run.pid)])
+    time.sleep(2)
+    with open(config, encoding="utf-8") as f:
+        mine = json.load(f)
+    with open(config, "w", encoding="utf-8") as f:
+        json.dump({**mine, "pairs": mine["pairs"][:3]}, f)
+
+    start = time.time()
+    code = subprocess.run([SETUP, *QUIET, f"/LOG={diary}"], timeout=180).returncode
+    took, closed = time.time() - start, old.run.poll() is not None
+    app = App(program, None, online=True)
+    ready = app.until(lambda: "page ready" in app.log() or "scan failed" in app.log(), 60)
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Uninstall") as k:
+        entries = [n for n in (winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])) if "FXSTREAK" in n.upper()]
+    pairs = len(paths.read_json(os.path.join(home(), "prices", "scan.json"), {}).get("pairs", []))
+    check("updating the public 2.0.3 while it is open works and keeps the settings",
+          code == 0 and closed and ready and f"version {VERSION} started" in app.log() and len(entries) == 1 and (pairs == 3 or "limited" in app.log()),
+          f"code {code} after {took:.0f} s, old one closed: {closed}, new one ready after {ready} s with {pairs} pairs, {len(entries)} entry to uninstall", app.log().splitlines())
+    if failed:
+        with open(diary, encoding="utf-8", errors="replace") as f:
+            print("        installer:", "        installer: ".join(x for x in f if re.search("clos|use|error|fail|restart|exit", x, re.I)))
+    app.close()
 
 
 if __name__ == "__main__":
@@ -279,6 +322,8 @@ if __name__ == "__main__":
             step(exe)
         if WINDOWS:
             only_windows(exe, place)
+            if CI:
+                from_public_version()
     except Exception:  # noqa: BLE001
         traceback.print_exc()
         failed.append("the test itself")
