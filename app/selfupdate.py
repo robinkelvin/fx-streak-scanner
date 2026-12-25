@@ -17,7 +17,7 @@ import scanner
 
 LATEST = "https://api.github.com/repos/{repo}/releases/latest"
 PAGE = "https://github.com/{repo}/releases/latest"
-FILES = "https://github.com/{owner}/"                    # any repository of the same owner: this one may get a new name
+FILES = "https://github.com/{owner}/"                    # any repository of the same owner: older settings have this one's first name, fx-streak-scanner
 SETUP = "KKBlue-Setup-{version}.exe"
 BIGGEST = 200_000_000                                   # bytes
 

@@ -20,7 +20,7 @@ LISTS = ("high", "medium", "low", "streak", "quiet", "exotic")     # in ranked o
 WORKERS = 6
 GIVE_UP = 6                 # this many failures before the first success: stop trying
 NUMBERS = {"port": (1024, 65535), "rescan_hours": (0.5, 168), "doji_body_pct": (0, 0.9)}
-BASICS = {"auto_update": True, "update_repo": "robinkelvin/fx-streak-scanner", "pairs": []}
+BASICS = {"auto_update": True, "update_repo": "robinkelvin/kkblue", "pairs": []}
 
 
 def load_config():

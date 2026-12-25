@@ -4,7 +4,7 @@ A desktop app for weekly FX traders. It ranks currency pairs by how likely they 
 the weekly chart, based on how often similar setups turned back since 2001. English and 中文.
 Up to version 2 it was called FX Streak Scanner.
 
-> ⬇️ **Download:** [latest release](https://github.com/robinkelvin/fx-streak-scanner/releases/latest)
+> ⬇️ **Download:** [latest release](https://github.com/robinkelvin/kkblue/releases/latest)
 > — one installer, nothing else to set up. &nbsp; 📄 **Guide (PDF):**
 > [docs/KKBlue-Install-Guide.pdf](docs/KKBlue-Install-Guide.pdf)
 
@@ -25,7 +25,7 @@ Up to version 2 it was called FX Streak Scanner.
 
 ## Install (one click)
 
-Grab the file for your OS from the **[latest release](https://github.com/robinkelvin/fx-streak-scanner/releases/latest)**:
+Grab the file for your OS from the **[latest release](https://github.com/robinkelvin/kkblue/releases/latest)**:
 
 ### Windows
 1. Download **`KKBlue-Setup-<ver>.exe`**.
@@ -111,7 +111,7 @@ Everything you'd want to tune lives in your per-user `config.json` (no code edit
 | `rescan_hours` | How often it refreshes prices. It also scans right after each weekly close. Default **6**. |
 | `port` | Local port the app's in-process server binds (127.0.0.1 only). Default **8777**. |
 | `auto_update` | Check GitHub for a newer version on launch. Default **true**; set **false** to pin. |
-| `update_repo` | Which GitHub repo to update from. Default **robinkelvin/fx-streak-scanner**. |
+| `update_repo` | Which GitHub repo to update from. Default **robinkelvin/kkblue**. |
 
 Changes to `pairs` and `doji_body_pct` count from the next refresh, the others after a restart.
 
@@ -182,7 +182,7 @@ Shipped code and your data are kept apart, so an update replaces the whole app w
 touching your settings.
 
 ```
-fx-streak-scanner/
+kkblue/
 ├─ app/                 ← CODE (bundled into the app / replaced on update)
 │  ├─ desktop.py        Native-window entry (pywebview) — the packaged app runs this.
 │  ├─ market.py         Prices: download, cross-check and repair, day and week boundaries, cache.
