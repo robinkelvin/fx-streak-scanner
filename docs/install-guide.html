@@ -46,12 +46,11 @@
 <body>
 
   <h1>📈 FX Streak Scanner</h1>
-  <p class="tag">Install &amp; launch guide — Windows and macOS · v2.0.0</p>
+  <p class="tag">Install &amp; launch guide — Windows and macOS · v3.0.0</p>
 
   <div class="lead">
-    A free <b>desktop app</b> that scans <b>every currency pair on the weekly chart</b> and
-    flags the ones on a run of <b>3+ same-direction weekly candles</b> — your reversal
-    shortlist for the week. It opens in <b>its own window</b> — no web browser, no setup.
+    A free <b>desktop app</b> for weekly FX traders. It ranks currency pairs by how likely they are to
+    reverse on the weekly chart, based on how often similar setups turned back since 2001.
     <b>No account, no API key, no cost.</b>
   </div>
 
@@ -60,8 +59,8 @@
   <p class="url"><b>Releases:</b> <a href="https://github.com/robinkelvin/fx-streak-scanner/releases/latest">https://github.com/robinkelvin/fx-streak-scanner/releases/latest</a></p>
   <table>
     <tr><th>Your computer</th><th>Download this file</th></tr>
-    <tr><td>Windows</td><td><code>FXStreakScanner-Setup-2.0.0.exe</code> — the installer</td></tr>
-    <tr><td>Mac</td><td><code>FXStreakScanner-macos-2.0.0.zip</code></td></tr>
+    <tr><td>Windows</td><td><code>FXStreakScanner-Setup-3.0.0.exe</code> — the installer</td></tr>
+    <tr><td>Mac</td><td><code>FXStreakScanner-macos-3.0.0.zip</code></td></tr>
   </table>
 
   <div class="grid">
@@ -69,7 +68,7 @@
       <span class="pill">Windows</span>
       <h3>Install</h3>
       <ol>
-        <li>Double-click <code>FXStreakScanner-Setup-2.0.0.exe</code>.</li>
+        <li>Double-click <code>FXStreakScanner-Setup-3.0.0.exe</code>.</li>
         <li>If Windows shows a blue “Windows protected your PC” box, click
             <b>More info → Run anyway</b> (it’s unsigned — that’s normal for a free tool).</li>
         <li>Tick <b>“Start automatically when I log in”</b> if you want it always on.</li>
@@ -98,19 +97,19 @@
 
   <h2><span class="ic">🖥️</span>Using it</h2>
   <ol>
-    <li>The app opens in <b>its own window</b> and loads the first scan (give it a few seconds).</li>
-    <li>The <b>left sidebar</b> filters flagged pairs — <b>Majors / Crosses / Exotics / All</b> —
-        and <b>Watchlist</b> (pairs one week from a streak). Your focus pairs are starred ★.</li>
-    <li>Use the <b>search box</b> (top right) to check any pair — e.g. <code>CNY</code> or
-        <code>USD/JPY</code> — even when it isn’t in a streak.</li>
-    <li>Click any flagged card for the full 40-week chart, indicators and reversal-score breakdown.</li>
-    <li>Click <b>Rescan</b> (sidebar) any time; it also re-scans automatically every few hours.
-        Then draw your own Fibonacci on the flagged pairs.</li>
+    <li>The app opens in <b>its own window</b>. The first scan takes about 20 seconds.</li>
+    <li><b>This week</b> ranks the pairs, best reversal chance first. Click one for its chart
+        (weekly, daily or 4-hour) and the reasons.</li>
+    <li><b>Drag</b> the entry, stop and target lines on the chart, or right-click a price. Position
+        size and money at risk update as you drag. Scroll to zoom, drag to move back in time.</li>
+    <li><b>Save plan</b> puts it in the <b>Journal</b>, which records whether your stop or target was hit.</li>
+    <li><b>All pairs</b> has every pair, with search. <b>Evidence</b> shows the numbers behind the labels.</li>
+    <li>Prices refresh by themselves. Switch between English and 中文 at the bottom left.</li>
   </ol>
 
   <h2><span class="ic">🔄</span>Updates — one click, in the app</h2>
   <p>The app checks for a newer version each time it starts. When one is out, the bottom of the
-     sidebar shows <b>⤓ Update to vX</b> — click it and the app downloads and runs the new
+     sidebar shows <b>Update to X</b> — click it and the app downloads and runs the new
      installer for you (on Mac it opens the download page). Your settings and history are kept.
      To pin a version, set <code>"auto_update": false</code> in your <code>config.json</code>.</p>
 
@@ -123,14 +122,14 @@
   <h2><span class="ic">🩹</span>If something’s off</h2>
   <table>
     <tr><th>Symptom</th><th>Fix</th></tr>
-    <tr><td>Window is blank at first</td><td>Give it ~10 seconds on first run (it’s fetching the week’s data), it fills in by itself.</td></tr>
+    <tr><td>Window is blank at first</td><td>Give it ~20 seconds on first run (it’s fetching the week’s data), it fills in by itself.</td></tr>
     <tr><td>Windows SmartScreen warning</td><td><b>More info → Run anyway.</b> The app is open-source and unsigned.</td></tr>
     <tr><td>Mac “could not verify… free of malware”</td><td>Click <b>Done</b>, then <b>System Settings → Privacy &amp; Security → Open Anyway</b>. One time only.</td></tr>
     <tr><td>Update button does nothing</td><td>Check your internet, or just download the newest installer from the Releases link above.</td></tr>
   </table>
 
   <div class="foot">
-    FX Streak Scanner v2.0.0 · github.com/robinkelvin/fx-streak-scanner ·
+    FX Streak Scanner v3.0.0 · github.com/robinkelvin/fx-streak-scanner ·
     A charting shortlist tool, not financial advice. Always do your own analysis.
   </div>
 

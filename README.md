@@ -1,28 +1,23 @@
-# FX Weekly Streak Scanner 📈
+# FX Streak Scanner
 
-A **native desktop app** that finds currency pairs on a **streak of N+ consecutive
-same-direction closed weekly candles** (your reversal setup) — so you know which pairs
-to pull up and mark your own Fibonacci on for the following Monday.
+A desktop app for weekly FX traders. It ranks currency pairs by how likely they are to reverse on
+the weekly chart, based on how often similar setups turned back since 2001. English and 中文.
 
 > ⬇️ **Download:** [latest release](https://github.com/robinkelvin/fx-streak-scanner/releases/latest)
 > — one installer, nothing else to set up. &nbsp; 📄 **Guide (PDF):**
 > [docs/FX-Streak-Scanner-Install-Guide.pdf](docs/FX-Streak-Scanner-Install-Guide.pdf)
 
-- **One-click install** — a single installer (`.exe` on Windows, `.app` on macOS).
-  **No Python, no terminal, no browser, no localhost** — it opens in its own app window.
-- **Checks for updates itself** — when a new version is out, the app shows an
-  **Update** button; one click downloads and runs the new installer.
-- **Every currency pair** — all 113 FX pairs Yahoo serves weekly data for (majors +
-  crosses + exotics, incl. the Chinese yuan / CNY), currencies only.
-- **Clean dark UI** — a left sidebar for Majors / Crosses / Exotics / All / Watchlist,
-  with your focus pairs starred first.
-- **Search any pair** — type a currency or pair (e.g. `CNY`, `USD/JPY`) to see its
-  current weekly situation — run length, direction and RSI — even when it isn't flagged.
-- **Reversal score (0–100)** — ranks each streak by how ripe the reversal looks, from
-  RSI, MACD, ATR stretch, streak length, structure and divergence.
-- **Structure charts** — click any flagged pair for a 40-week candle chart with swing
-  points and support/resistance, plus the full indicator readout and score breakdown.
-- **100% free** — data from Yahoo Finance, no API key, no account.
+- **This week**: a numbered list, best reversal chance first, with the reasons for each rating.
+- **Chart**: weekly, daily and 4-hour candles that zoom and scroll like TradingView, with the 20-week
+  average, support and resistance.
+- **Trade plan**: drag the entry, stop and target on the chart, or right-click a price. Lots, money at
+  risk and reward to risk follow as you drag.
+- **TradingView button**: opens the same pair and timeframe on your own TradingView account.
+- **All pairs**: 113 pairs, searchable and sortable.
+- **Journal**: save a plan and the app checks daily highs and lows to record the result.
+- **Evidence**: the track record behind every label, recalculated on each scan.
+- **Free**: Yahoo Finance prices, checked against each other for errors. No key, no account. Your data
+  stays on your computer.
 
 ---
 
@@ -56,53 +51,26 @@ on macOS), so **updates and reinstalls never touch your config**.
 
 ### In-app updates
 The app checks GitHub for a newer release on launch. When one exists, the sidebar shows
-**⤓ Update to vX** — click it and the app downloads and runs the new installer (on macOS it
+**Update to X** — click it and the app downloads and runs the new installer (on macOS it
 opens the download page). Turn it off with `"auto_update": false` in your `config.json`.
 
 ---
 
-## The strategy it automates
+## How it decides
 
-1. On the **weekly** chart, scan **every currency pair** (113 pairs — all majors,
-   minors and exotic crosses that have data; currencies only, no metals/crypto/stocks).
-2. Flag any pair whose last **≥ 3 consecutive closed** weekly candles are all the same
-   colour (all bullish = close > open, or all bearish = close < open). A near-flat week
-   (a **doji** — body smaller than `doji_body_pct` of its range) is too indecisive to
-   count, so it **breaks** the streak instead of being guessed as bull or bear.
-3. You pull up those pairs next Monday and mark your own Fibonacci for the reversal.
+**Stretch** is the distance between the last weekly close and the 20-week average, measured in
+ATR (one normal week's range). Only closed weeks count. A week closes on Friday at 22:00 UTC.
 
-> **The in-progress (current) week is excluded** — only *finished* weeks count toward
-> the streak. A weekly candle is treated as closed only once a full 7 days have passed
-> since it opened, so the forming week can never sneak into the count. The forming week
-> is drawn as a grey candle on the right of each mini-chart, for context only.
+| Rating | Rule | Turned back after 4 weeks |
+|---|---|---|
+| High | Cross 2.5+ ATR out, or 2+ ATR out with a 3+ week streak | 59% |
+| Medium | Any other cross 2+ ATR out | 56% |
+| Low | USD major 1.5+ ATR out, or cross 1.5 to 2 ATR out | 52% |
+| Streak only | 3+ weeks one way, still near the average | 51%, a coin flip |
+| Exotics | No rating | Betting on reversals lost money |
 
-## The reversal score (0–100)
-
-After a streak is found, the app rates how ripe the reversal looks. Higher = riper.
-It's transparent — the modal shows exactly how each point was earned:
-
-| Factor | Max | What it rewards |
-|--------|----:|-----------------|
-| Momentum exhaustion (RSI 14w) | 25 | Streak pushing into overbought (bull) / oversold (bear) |
-| Overextension (ATR) | 20 | Price stretched far from the 20-week EMA |
-| Fading thrust (MACD) | 15 | Weekly MACD histogram shrinking — momentum rolling over |
-| Streak length | 15 | Longer run = more extended |
-| At structure level | 15 | Price sitting on prior support (bear) / resistance (bull) |
-| Momentum divergence | 10 | Price makes a new extreme, RSI doesn't |
-
-Bands: **prime** 80+, **strong** 60–79, **moderate** 40–59, **weak** <40. Flagged pairs
-are sorted by score so the best setups are at the top. The score is a *shortlist ranker*,
-not a trade signal — you still read the chart and place your own Fibonacci.
-
-## Using the app
-
-- **Sidebar** filters flagged pairs by group — **Majors** (the 7 USD pairs), **Crosses**
-  (major-vs-major without USD, e.g. EUR/JPY), **Exotics** (anything with an EM currency —
-  where the yuan pairs land), or **All**. It opens on **Majors**. Your `focus` pairs are
-  starred ★ and sorted first.
-- **Watchlist** shows pairs one weekly close away from a streak.
-- **Search** (top-right) finds any pair's current situation, streak or not.
-- **Rescan** (sidebar) forces a fresh pull; otherwise it auto-rescans every few hours.
+Version 2 ranked streaks with a 0 to 100 reversal score. Testing showed that score predicted
+nothing, so it is gone. Method, numbers and reasons for doubt: [docs/RESEARCH.md](docs/RESEARCH.md).
 
 > **Chinese yuan:** we use the **onshore CNY** (USD/CNY, EUR/CNY, CNY/JPY, …). The offshore
 > **CNH** has no free weekly data on Yahoo, but onshore CNY tracks it within ~0.3%.
@@ -116,11 +84,8 @@ Everything you'd want to tune lives in your per-user `config.json` (no code edit
 | Key | Meaning |
 |-----|---------|
 | `pairs` | Which pairs to scan (Yahoo symbol + display name). Add/remove freely. |
-| `min_streak` | How many consecutive weeks triggers a flag. Default **3**. |
 | `doji_body_pct` | A week whose body is smaller than this fraction of its range is a doji and breaks the streak. Default **0.1** (10%); set **0** to disable. |
-| `focus` | Your closest-watched pairs — starred ★ and sorted first. |
-| `default_filter` | Group shown on load: `major` / `cross` / `exotic` / `all`. Default **major**. |
-| `rescan_hours` | How often it re-scans automatically. Default **6**. |
+| `rescan_hours` | How often it refreshes prices. It also scans right after each weekly close. Default **6**. |
 | `port` | Local port the app's in-process server binds (127.0.0.1 only). Default **8777**. |
 | `auto_update` | Check GitHub for a newer version on launch. Default **true**; set **false** to pin. |
 | `update_repo` | Which GitHub repo to update from. Default **robinkelvin/fx-streak-scanner**. |
@@ -132,11 +97,12 @@ Restart the app after editing.
 ## Run from source (developers)
 
 The scan engine is pure Python 3 standard library — no dependencies — so you can run the
-dashboard without building anything:
+app in a browser without building anything:
 
 ```bash
 python3 app/server.py      # -> http://localhost:8777 in your browser
 python3 app/scanner.py     # one-shot report in the terminal, no server
+python3 -m unittest discover tests
 ```
 
 The **native window** needs `pywebview` (`pip install pywebview`):
@@ -179,22 +145,30 @@ touching your settings.
 fx-streak-scanner/
 ├─ app/                 ← CODE (bundled into the app / replaced on update)
 │  ├─ desktop.py        Native-window entry (pywebview) — the packaged app runs this.
-│  ├─ scanner.py        Fetches weekly candles, excludes the forming week, detects streaks. Runnable alone.
-│  ├─ indicators.py     RSI, MACD, ATR, EMA, swing points, support/resistance, divergence, score.
-│  ├─ server.py         Tiny stdlib server (127.0.0.1) + background auto-rescan; serves the dashboard.
-│  ├─ dashboard.html    The dark sidebar UI (filters, watchlist, search, candlestick charts).
+│  ├─ market.py         Prices: download, cross-check and repair, day and week boundaries, cache.
+│  ├─ chart.py          Candles for the chart, from the same repaired prices.
+│  ├─ engine.py         The model: indicators, evidence, currency strength. No I/O.
+│  ├─ scanner.py        Runs a scan and writes prices/scan.json. Runnable alone.
+│  ├─ journal.py        Saved plans and how they ended.
+│  ├─ server.py         Local server (127.0.0.1 only) and background scans.
+│  ├─ ui/               The interface: plain HTML, CSS and JavaScript.
 │  ├─ selfupdate.py     Checks GitHub and launches the new installer (in-app update).
 │  ├─ paths.py          Resolves code vs. data (dev folder, or per-user app-data when frozen).
 │  ├─ config.default.json  Shipped defaults — copied to your config on first run only.
 │  └─ version.txt       App version (bump before each release).
+├─ tests/               ← Offline unit tests.
+├─ docs/RESEARCH.md     ← What was tested and what it showed.
 ├─ packaging/           ← PyInstaller spec (freezes the native app).
 ├─ windows/installer.iss← Inno Setup script (wraps the Windows build into the installer).
 ├─ macos/               ← legacy .command launchers (run-from-source helpers).
 ├─ .github/workflows/   ← CI that builds both installers on a version tag.
-└─ data/                ← dev-mode data dir (config.json + results.json); frozen app uses a per-user folder.
+└─ data/                ← dev-mode data dir (config, prices, journal); frozen app uses a per-user folder.
 ```
+
+Charts use TradingView's open-source [Lightweight Charts](https://github.com/tradingview/lightweight-charts)
+(Apache 2.0, © TradingView, Inc.), bundled in `app/ui`. The app is not affiliated with TradingView.
 
 On a fresh install, `config.json` is seeded from `app/config.default.json` the first time
 it runs — so a new install works out of the box and an existing one keeps your settings.
 
-Not financial advice — a scanner to save you flipping through charts.
+Not financial advice. Past results do not predict future ones.

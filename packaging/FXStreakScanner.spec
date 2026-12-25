@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 #
 # PyInstaller spec for the FX Streak Scanner native desktop app.
-# Builds a frozen app that opens the dashboard in a native window (pywebview):
+# Builds a frozen app that opens the UI in a native window (pywebview):
 #   * Windows -> dist/FXStreakScanner/FXStreakScanner.exe   (Inno wraps this into the installer)
 #   * macOS   -> dist/FX Streak Scanner.app
 #
@@ -30,12 +30,12 @@ VERSION = _version()
 
 # Shipped code files that paths.py reads from the bundle root (APP_DIR == _MEIPASS).
 datas = [
-    (os.path.join(APP, "dashboard.html"), "."),
+    (os.path.join(APP, "ui"), "ui"),
     (os.path.join(APP, "config.default.json"), "."),
     (os.path.join(APP, "version.txt"), "."),
 ]
 binaries = []
-hiddenimports = ["scanner", "indicators", "server", "paths", "selfupdate", "netssl", "certifi"]
+hiddenimports = ["scanner", "engine", "market", "journal", "server", "paths", "selfupdate", "netssl", "certifi"]
 
 # Pull in pywebview + its platform backends, and certifi's CA bundle (so the
 # frozen app can verify TLS — the system CA store isn't available when frozen).

@@ -1,177 +1,220 @@
 #!/usr/bin/env python3
+"""Local web server: serves the UI and a small JSON API on 127.0.0.1 only.
+
+  GET  /api/snapshot         latest scan + evidence
+  GET  /api/bars             candles for one pair: symbol, frame (W, D, 4H), live=1 for the latest price
+  GET  /api/status           scan progress
+  GET  /api/journal          saved plans
+  GET  /api/settings         account size, risk, language
+  GET  /api/update-check     is there a newer release?
+  POST /api/scan             start a scan (returns at once; poll status)
+  POST /api/journal          add | close | delete
+  POST /api/settings         save settings
+  POST /api/update-apply     download and open the new installer
 """
-Always-on web server for the FX Weekly Streak Scanner.
-Pure stdlib. Serves the dashboard and auto-rescans on a schedule.
 
-  python3 server.py        -> http://localhost:8777
-
-Endpoints:
-  /                -> dashboard
-  /api/results     -> latest scan results (JSON, from cache)
-  /api/scan        -> force a fresh scan now, then return results (JSON)
-"""
-
+import datetime as dt
+import http.server
 import json
 import os
+import socketserver
 import threading
 import time
-import http.server
-import socketserver
+import urllib.parse
 
-import scanner
+import chart
+import journal
 import paths
+import scanner
 
-cfg = scanner.load_config()
-PORT = cfg.get("port", 8777)
-RESCAN_SECONDS = int(cfg.get("rescan_hours", 6) * 3600)
+ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1"}    # anything else is DNS rebinding
+GUARD_HEADER = "X-FXS-Local"                          # cross-site pages cannot send this
+MAX_BODY = 20_000
+TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
+DEFAULT_SETTINGS = {"lang": "en", "balance": 10000, "currency": "USD", "risk": 1.0}
 
+state = {"scanning": False, "done": 0, "total": 0, "error": None}
 _lock = threading.Lock()
-_scanning = False
 
 
-def do_scan():
-    global _scanning
+def run_scan():
     with _lock:
-        if _scanning:
+        if state["scanning"]:
             return
-        _scanning = True
+        state.update(scanning=True, done=0, total=0, error=None)
     try:
-        print("[scan] starting...")
-        out = scanner.scan()
-        print(f"[scan] done: {len(out['flagged'])} flagged, "
-              f"{len(out['watchlist'])} on watchlist.")
+        scanner.scan(lambda done, total: state.update(done=done, total=total))
     except Exception as e:  # noqa: BLE001
+        state["error"] = str(e)[:300]
         print(f"[scan] failed: {e}")
     finally:
-        with _lock:
-            _scanning = False
+        state["scanning"] = False
 
 
-def background_loop():
+def start_scan():
+    threading.Thread(target=run_scan, daemon=True).start()
+
+
+def scan_loop(max_age_hours):
+    """Checks every minute, so a laptop waking from sleep catches up quickly."""
+    failed_at = 0
     while True:
-        time.sleep(RESCAN_SECONDS)
-        do_scan()
+        snap = paths.read_json(paths.SNAPSHOT_PATH, None)
+        now = dt.datetime.now(dt.timezone.utc)
+        if scanner.is_due(snap, now, max_age_hours) and time.time() - failed_at > 600:
+            run_scan()
+            failed_at = time.time() if state["error"] else 0
+        time.sleep(60)
 
 
-def read_results():
-    path = scanner.RESULTS_PATH
-    if not os.path.exists(path):
-        return {"generated_at": None, "flagged": [], "watchlist": [], "errors": [],
-                "min_streak": cfg.get("min_streak", 3),
-                "default_filter": cfg.get("default_filter", "major"),
-                "doji_body_pct": cfg.get("doji_body_pct", 0.0)}
-    with open(path) as f:
-        return json.load(f)
+def save_settings(new):
+    s = {**DEFAULT_SETTINGS, **paths.read_json(paths.SETTINGS_PATH, {})}
+    if new.get("lang") in ("en", "zh"):
+        s["lang"] = new["lang"]
+    if str(new.get("currency", "")).isalpha() and len(new["currency"]) == 3:
+        s["currency"] = new["currency"].upper()
+    for k, lo, hi in (("balance", 1, 1e12), ("risk", 0.01, 100)):
+        if k in new and lo <= float(new[k]) <= hi:
+            s[k] = float(new[k])
+    paths.write_json(paths.SETTINGS_PATH, s)
+    return s
 
 
-# Only requests whose Host header is loopback are served. This defeats
-# DNS-rebinding, where a remote page resolves its own domain to 127.0.0.1 to
-# reach this API from the browser (the rebind keeps the attacker's Host header).
-ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1"}
+def journal_action(body):
+    act = body.get("action")
+    if act == "add":
+        journal.add(body)
+    elif act == "close":
+        journal.close(str(body["id"]), float(body["price"]))
+    elif act == "delete":
+        journal.delete(str(body["id"]))
+    else:
+        raise ValueError("unknown action")
+    return journal.load()
 
-# Endpoints with a side effect (force a scan / download + run the installer) also
-# require this header. A cross-origin page cannot set a custom header without a
-# CORS preflight, which this server never approves, so it cannot invoke them.
-GUARD_HEADER = "X-FXS-Local"
-GUARDED_PATHS = ("/api/scan", "/api/update-apply")
+
+def update(fn):
+    try:
+        import selfupdate
+        return getattr(selfupdate, fn)()
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "error": str(e), "current": paths.version()}
+
+
+def bars(query):
+    """Only pairs from the user's own list are ever looked up."""
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+    if q.get("frame") not in chart.FRAMES or \
+            q.get("symbol") not in {p["symbol"] for p in scanner.load_config().get("pairs", [])}:
+        return None
+    return chart.candles(q["symbol"], q["frame"], q.get("live") == "1")
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
-        data = body.encode() if isinstance(body, str) else body
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
-        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Type", ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(data)
 
-    def _rejected(self):
-        """Return a reason string if this request must be refused, else None."""
-        host = self.headers.get("Host", "")
-        hostname = host.rsplit(":", 1)[0].strip("[]").lower()
-        if hostname and hostname not in ALLOWED_HOSTS:
-            return "forbidden host"
-        # Modern browsers tag cross-site requests; block them outright.
-        if self.headers.get("Sec-Fetch-Site") == "cross-site":
-            return "cross-site blocked"
-        if any(self.path.startswith(p) for p in GUARDED_PATHS) \
-                and self.headers.get(GUARD_HEADER) != "1":
-            return "local-only endpoint"
-        return None
+    def _allowed(self):
+        host = self.headers.get("Host", "").rsplit(":", 1)[0].strip("[]").lower()
+        ok = host in ALLOWED_HOSTS and self.headers.get("Sec-Fetch-Site") != "cross-site"
+        if ok and self.command == "POST":
+            ok = self.headers.get(GUARD_HEADER) == "1"
+        if not ok:
+            self._send(403, {"error": "forbidden"})
+        return ok
 
     def do_GET(self):
-        reason = self._rejected()
-        if reason:
-            self._send(403, json.dumps({"error": reason}))
+        if not self._allowed():
             return
-        if self.path in ("/", "/index.html"):
-            with open(paths.DASHBOARD_PATH, "rb") as f:
-                self._send(200, f.read(), "text/html; charset=utf-8")
-        elif self.path.startswith("/api/version"):
-            self._send(200, json.dumps({"version": paths.version()}))
-        elif self.path.startswith("/api/update-check"):
-            try:
-                import selfupdate
-                self._send(200, json.dumps(selfupdate.check()))
-            except Exception as e:  # noqa: BLE001
-                self._send(200, json.dumps({"ok": False, "error": str(e)}))
-        elif self.path.startswith("/api/update-apply"):
-            # desktop app: download the new installer and launch it
-            try:
-                import selfupdate
-                self._send(200, json.dumps(selfupdate.apply_installer()))
-            except Exception as e:  # noqa: BLE001
-                self._send(200, json.dumps({"ok": False, "error": str(e)}))
-        elif self.path.startswith("/api/results"):
-            self._send(200, json.dumps(read_results()))
-        elif self.path.startswith("/api/scan"):
-            do_scan()
-            self._send(200, json.dumps(read_results()))
+        path, _, query = self.path.partition("?")
+        if path == "/api/snapshot":
+            self._send(200, paths.read_json(paths.SNAPSHOT_PATH, None))
+        elif path == "/api/bars":
+            out = bars(query)
+            self._send(200 if out else 404, out or {"error": "unknown pair"})
+        elif path == "/api/status":
+            snap = paths.SNAPSHOT_PATH
+            self._send(200, {**state, "stamp": os.path.getmtime(snap) if os.path.exists(snap) else 0})
+        elif path == "/api/journal":
+            self._send(200, journal.load())
+        elif path == "/api/settings":
+            self._send(200, {**DEFAULT_SETTINGS, **paths.read_json(paths.SETTINGS_PATH, {})})
+        elif path == "/api/update-check":
+            self._send(200, update("check"))
         else:
-            self._send(404, json.dumps({"error": "not found"}))
+            self._static(path)
+
+    def _static(self, path):
+        name = "index.html" if path == "/" else path.lstrip("/")
+        ext = os.path.splitext(name)[1]
+        # flat folder: only a bare file name is ever valid
+        if name != os.path.basename(name) or ext not in TYPES \
+                or not os.path.isfile(os.path.join(paths.UI_DIR, name)):
+            return self._send(404, {"error": "not found"})
+        with open(os.path.join(paths.UI_DIR, name), "rb") as f:
+            self._send(200, f.read(), TYPES[ext])
+
+    def do_POST(self):
+        if not self._allowed():
+            return
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_BODY:
+                return self._send(413, {"error": "too large"})
+            body = json.loads(self.rfile.read(n) or b"{}")
+            if self.path == "/api/scan":
+                start_scan()
+                self._send(200, {"ok": True})
+            elif self.path == "/api/journal":
+                self._send(200, journal_action(body))
+            elif self.path == "/api/settings":
+                self._send(200, save_settings(body))
+            elif self.path == "/api/update-apply":
+                self._send(200, update("apply_installer"))
+            else:
+                self._send(404, {"error": "not found"})
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            self._send(400, {"error": str(e)})
 
     def log_message(self, *args):
-        pass  # quiet
+        pass
 
 
-def start_background(host="127.0.0.1", preferred_port=None):
-    """Start the scan threads and HTTP server on background daemon threads, then
-    return the bound port. Used by the desktop app (desktop.py) so the dashboard
-    is served locally and shown inside the app's own window."""
-    if not os.path.exists(scanner.RESULTS_PATH):
-        threading.Thread(target=do_scan, daemon=True).start()
-    threading.Thread(target=background_loop, daemon=True).start()
+class Server(socketserver.ThreadingTCPServer):
+    allow_reuse_address = os.name != "nt"     # on Windows this would allow port sharing
+    daemon_threads = True
 
-    socketserver.TCPServer.allow_reuse_address = True
-    httpd = None
-    for p in ([preferred_port] if preferred_port else []) + [PORT, 0]:
+
+def start_background(preferred_port=None):
+    """Start scanning and serving on daemon threads; return the bound port."""
+    cfg = scanner.load_config()
+    threading.Thread(target=scan_loop, args=(cfg.get("rescan_hours", 6),), daemon=True).start()
+    for port in (preferred_port or cfg.get("port", 8777), 0):
         try:
-            httpd = socketserver.ThreadingTCPServer((host, p), Handler)
+            httpd = Server(("127.0.0.1", port), Handler)
             break
         except OSError:
-            httpd = None
-    if httpd is None:
-        raise RuntimeError("could not bind a local port")
-    port = httpd.server_address[1]
+            continue
+    else:
+        raise RuntimeError("could not open a local port")
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    return port
+    return httpd.server_address[1]
 
 
 def main():
-    # First scan on startup only if we have no cached results yet.
-    if not os.path.exists(scanner.RESULTS_PATH):
-        threading.Thread(target=do_scan, daemon=True).start()
-    threading.Thread(target=background_loop, daemon=True).start()
-
-    socketserver.TCPServer.allow_reuse_address = True
-    # Bind loopback only — the dashboard is for this machine, never the LAN.
-    with socketserver.ThreadingTCPServer(("127.0.0.1", PORT), Handler) as httpd:
-        print(f"FX Streak Scanner v{paths.version()} running -> http://localhost:{PORT}")
-        print(f"Auto-rescan every {cfg.get('rescan_hours', 6)}h. Ctrl-C to stop.")
-        try:
-            httpd.serve_forever()
-        except KeyboardInterrupt:
-            print("\nbye")
+    port = start_background()
+    print(f"FX Streak Scanner v{paths.version()} -> http://localhost:{port}   (Ctrl-C to stop)")
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        print("\nbye")
 
 
 if __name__ == "__main__":

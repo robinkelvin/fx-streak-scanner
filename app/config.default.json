@@ -1,5 +1,5 @@
 {
-  "_comment": "Auto-generated pair list = every currency pair Yahoo serves weekly data for (currencies only). Edit min_streak/port/etc freely. Restart server after editing.",
+  "_comment": "Auto-generated pair list = every currency pair Yahoo serves weekly data for (currencies only). Edit freely. Restart the app after editing.",
   "auto_update": true,
   "update_repo": "robinkelvin/fx-streak-scanner",
   "pairs": [
@@ -456,23 +456,8 @@
       "name": "CNY/JPY"
     }
   ],
-  "min_streak": 3,
   "_doji_note": "A weekly candle whose body (|close-open|) is smaller than this fraction of its range (high-low) is a doji: too flat to call bull/bear, so it breaks a streak. 0.1 = 10%. Set 0 to turn the filter off.",
   "doji_body_pct": 0.1,
-  "_focus_note": "Pairs you watch closest \u2014 shown first with a star, in any filter. Edit freely.",
-  "focus": [
-    "EURUSD=X",
-    "GBPUSD=X",
-    "USDJPY=X",
-    "GBPJPY=X",
-    "AUDUSD=X",
-    "USDCAD=X",
-    "EURJPY=X",
-    "USDCHF=X"
-  ],
-  "_filter_note": "Which group the dashboard shows on load: major | cross | exotic | all",
-  "default_filter": "major",
-  "history_range": "2y",
   "rescan_hours": 6,
   "port": 8777
 }

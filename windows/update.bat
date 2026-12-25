@@ -1,7 +1,7 @@
 @echo off
 rem ============================================================================
 rem  update.bat  -  update the app IN PLACE. Only the code (app\) is replaced.
-rem                 Your data\config.json, data\results.json and runtime\ are
+rem                 Your data\config.json, data\journal.json and runtime\ are
 rem                 left completely untouched.
 rem
 rem  Two ways to use it:
