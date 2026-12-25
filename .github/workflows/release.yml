@@ -47,9 +47,10 @@ jobs:
 
   # ---------------------------------------------------------------- macOS .app
   macos:
-    # Pinned to macos-14 (Sonoma): the macos-latest pool was repeatedly failing
-    # to start the job (assigned, 0 steps, cancelled at the 15-min init timeout).
-    runs-on: macos-14
+    # macos-latest is the proven label (v2.0.0/v2.0.2 built clean). GitHub's
+    # macOS runner pool was intermittently failing to allocate a runner during
+    # the v2.0.3 release; re-run the tag when capacity has recovered.
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
