@@ -162,6 +162,13 @@ else:
         code, plain, typed = KEYS[name]
         flags = (AppKit.NSEventModifierFlagOption if alt else 0) | (AppKit.NSEventModifierFlagCommand if command else 0)
 
+        def front():                                             # someone may have clicked into another program meanwhile
+            AppKit.NSApp.activateIgnoringOtherApps_(True), native().window.makeKeyAndOrderFront_(None)
+        end = time.time() + 2
+        while command and not native().window.isKeyWindow() and time.time() < end:
+            on_main(front)
+            time.sleep(.1)
+
         def go():
             for what in (AppKit.NSEventTypeKeyDown, AppKit.NSEventTypeKeyUp):
                 AppKit.NSApp.sendEvent_(AppKit.NSEvent.keyEventWithType_location_modifierFlags_timestamp_windowNumber_context_characters_charactersIgnoringModifiers_isARepeat_keyCode_(

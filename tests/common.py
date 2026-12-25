@@ -12,6 +12,7 @@ import os
 import random
 import re
 import shutil
+import socketserver
 import subprocess
 import sys
 import tempfile
@@ -111,7 +112,7 @@ class Answers(http.server.BaseHTTPRequestHandler):
         pass
 
 
-class Yahoo(http.server.ThreadingHTTPServer):
+class Yahoo(socketserver.ThreadingTCPServer):                    # not http.server's: that one looks up the computer's name, 37 s on GitHub's Macs
     """mode: "ok", or how to misbehave (see Answers). unknown: symbols that never work. stuck: symbols
     whose next request gets no answer. asked: every request so far. connections: how many were opened."""
     daemon_threads, request_queue_size = True, 64
