@@ -47,7 +47,9 @@ jobs:
 
   # ---------------------------------------------------------------- macOS .app
   macos:
-    runs-on: macos-latest
+    # Pinned to macos-14 (Sonoma): the macos-latest pool was repeatedly failing
+    # to start the job (assigned, 0 steps, cancelled at the 15-min init timeout).
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
