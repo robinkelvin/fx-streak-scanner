@@ -41,7 +41,7 @@ const STR = {
 
   plan: ["Trade plan", "交易计划"], buy: ["Buy", "做多"], sell: ["Sell", "做空"], entry: ["Entry", "进场"], stop: ["Stop", "止损"], target: ["Target", "止盈"],
   balance: ["Account", "账户资金"], ccy: ["Currency", "账户币种"], risk: ["Risk %", "单笔风险 %"], lots: ["lots", "手"],
-  sizeSub: ["Risks {a} to make {b}. Breaks even at a {c} win rate.", "打到止损亏 {a}，打到止盈赚 {b}，胜率要到 {c} 才保本。"], rr: ["Reward to risk", "盈亏比"], pips: ["pips", "点"],
+  sizeSub: ["Risks {a} to make {b}. Breaks even at a {c} win rate.", "打到止损亏 {a}，打到止盈赚 {b}。按这个盈亏比，长期胜率要超过 {c} 才能赚钱。"], rr: ["Reward to risk", "盈亏比"], pips: ["pips", "点"],
   badPlan: ["Stop and target must be on opposite sides of the entry.", "止损和止盈要分别放在进场价的两边。"], tooSmall: ["Risk is too small for 0.01 lots with this stop.", "按这个止损距离，风险金额连 0.01 手都不够。"],
   hint: ["Drag the lines on the chart, or right-click a price.", "可以直接拖动图上的线，或在某个价位点右键。"], setTo: ["Set {a} to {b}", "{a}设为 {b}"], note: ["Why this trade?", "为什么做这一单？"], save: ["Save plan", "保存计划"], saved: ["Saved to journal", "已存入交易记录"], reset: ["Reset levels", "恢复默认价位"],
 

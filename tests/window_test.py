@@ -260,6 +260,12 @@ def use():
     check("candles are painted", min(painted.values()) > 200, painted)
     check("nothing is cut off", js("return document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.bar, .pens, .dock, .pane')].every(e => { const r = e.getBoundingClientRect(); return r.width > 20 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 })"),
           js("return Object.fromEntries(['nav', '.side', '.bar', '.pens', '.pane', '.dock'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [s, [r.left, r.top, r.width, r.height].map(Math.round)] }))"))
+    cut = js("""const work = document.querySelector('.work'), s = document.createElement('span'), bad = [];
+      s.textContent = '10.67651'; s.style.cssText = 'position:absolute;font-variant-numeric:tabular-nums'; document.body.append(s);
+      for (let w = 500; w <= 1200; w += 10) { work.style.width = w + 'px'; for (const b of document.querySelectorAll('.lv input')) { const c = getComputedStyle(b); s.style.fontSize = c.fontSize;
+        if (b.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) < s.getBoundingClientRect().width) bad.push(w); } }
+      work.style.width = ''; s.remove(); return [...new Set(bad)]""")
+    check("the longest price fits into its box, however wide the window is", not cut, cut)
 
     # Fibonacci, with its shortcut and two clicks near a high and a low
     (hi, top), (lo, low) = js("return T.ends()")
@@ -368,10 +374,20 @@ def use():
     until("return !J.length")
     check("a plan can be saved, closed and deleted", paths.read_json(paths.JOURNAL_PATH, None) == [])
 
-    # Smoothness and memory
+    # In a narrower window the text needs more lines, and WebKit does not always move what is below it
     press("[data-v=week]")
     until("return !!document.querySelector('.canvas canvas')")
     time.sleep(.5)
+    js("document.querySelector('#out p').textContent = 'a '.repeat(500)")
+    size, seen = (webview.windows[0].width, webview.windows[0].height), []
+    for less in (40, 0):
+        webview.windows[0].resize(size[0] - less, size[1])
+        time.sleep(.5)
+        seen.append(js("const p = document.querySelector('#out p').getBoundingClientRect(); return [p.height, document.querySelector('.save').getBoundingClientRect().top - p.bottom]"))
+    check("a narrower window hides no text", seen[0][0] > seen[1][0] > 150 and min(gap for _, gap in seen) >= 0, seen)
+    js("sized()")
+
+    # Smoothness and memory
     js("window.beats = []; let last = performance.now(); (function beat() { if (!window.beats) return; const n = performance.now(); beats.push(n - last); last = n; requestAnimationFrame(beat); })()")
     for i in range(3):
         drag((left + w * .3, up + tall * .5), (left + w * .7, up + tall * .5), 30), drag((left + w * .7, up + tall * .5), (left + w * .3, up + tall * .5), 30)
