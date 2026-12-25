@@ -41,6 +41,7 @@ KEY, KEY_HEADER = secrets.token_urlsafe(24), "X-FXS-Key"
 ALLOWED_HOSTS = {"127.0.0.1", "localhost"}            # anything else is DNS rebinding
 MAX_BODY = 20_000
 TYPES = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}
+PAGE = {"/" + name: name for name in os.listdir(paths.UI_DIR) if os.path.splitext(name)[1] in TYPES} | {"/": "index.html"}
 HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
@@ -146,8 +147,8 @@ def save_drawings(body):
 
 
 def note(body):
-    text = str(body["text"]).replace(KEY, "...")      # an error message may contain the page's address
-    paths.log("page " + " ".join(text[:300].split()))
+    text = str(body["text"]).replace(KEY, "...")[:300]            # an error message may contain the page's address
+    paths.log("page " + " ".join("".join(c if c.isprintable() else " " for c in text).split()))
     return {"ok": True}
 
 
@@ -250,14 +251,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return 200, WRITE[self.path](json.loads(body or b"{}", parse_constant=refuse))
 
     def _static(self, path):
-        name = "index.html" if path == "/" else path.lstrip("/")
-        ext = os.path.splitext(name)[1]
-        file = os.path.join(paths.UI_DIR, name)
-        # flat folder: only a bare file name is ever valid
-        if name != os.path.basename(name) or ext not in TYPES or not os.path.isfile(file):
+        if path not in PAGE:                          # nothing else on the disk has an address
             raise NotFound("not found")
-        with open(file, "rb") as f:
-            return 200, f.read(), TYPES[ext]
+        with open(os.path.join(paths.UI_DIR, PAGE[path]), "rb") as f:
+            return 200, f.read(), TYPES[os.path.splitext(PAGE[path])[1]]
 
     def log_message(self, *args):
         pass

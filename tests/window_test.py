@@ -243,9 +243,12 @@ def sketch(name, wide=118):
 # ---------------------------------------------------------------- the test
 
 def use():
-    while not webview.windows or not webview.windows[0].events.loaded.wait(30):
+    while not webview.windows:
         time.sleep(.01)
-    print(f"        window with page after {time.time() - T0:.1f} s, engine {js('return navigator.userAgent')}")
+    webview.windows[0].events.shown.wait(60)
+    shown = time.time() - T0
+    webview.windows[0].events.loaded.wait(60)
+    print(f"        window after {shown:.1f} s, with page after {time.time() - T0:.1f} s, engine {js('return navigator.userAgent')}")
     until("return typeof shown === 'string' && !!shown", 90)
     js(HELP)
     print(f"        first start with an empty folder: list and chart after {time.time() - T0:.1f} s")
@@ -333,7 +336,7 @@ def use():
     away = js("return Math.sign(graph.yOf(+drafts[sel].stop) - graph.yOf(+drafts[sel].entry))")
     drag((left + w * .5, y), (left + w * .5, y + 25 * away))
     plan = js("const z = size(cur(), drafts[sel]); return { ...drafts[sel], ...z, box: document.querySelector('#f-stop').value }")
-    check("dragging the stop resizes the trade", plan["lots"] < lots and 90 < plan["loss"] <= 100 and plan["box"] == plan["stop"], lots, plan)
+    check("dragging the stop resizes the trade", plan["lots"] < lots and plan["loss"] <= 100 < plan["loss"] * (plan["lots"] + .011) / plan["lots"] and plan["box"] == plan["stop"], lots, plan)
 
     # Timeframes, both languages, all views
     for f in ("D", "4H", "W"):

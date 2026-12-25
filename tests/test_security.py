@@ -46,11 +46,11 @@ class Door(unittest.TestCase):
 
     def test_the_key_is_not_written_down(self):
         call("POST", "/api/log", {"text": f"error in http://127.0.0.1/?key={server.KEY}:1"})
-        call("POST", "/api/log", {"text": "a\nb\0" + "x" * 5000})
+        call("POST", "/api/log", {"text": "a\nb\0\x1b" + "x" * 5000})
         with open(paths.LOG_PATH, encoding="utf-8") as f:
             text = f.read()
         self.assertNotIn(server.KEY, text)
-        self.assertRegex(text.splitlines()[-1], r"  page a b\0?x{290,300}$")       # one line, and not too long
+        self.assertRegex(text.splitlines()[-1], r"  page a b x{290,300}$")         # one line of plain text, and not too long
 
 
 class Answers(unittest.TestCase):

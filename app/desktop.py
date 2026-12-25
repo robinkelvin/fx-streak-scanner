@@ -50,19 +50,22 @@ def has_webview2():
         return False
 
 
-def room():
-    """The largest window that fits: a laptop at 150% scaling has only 1280 x 680 to offer."""
+def place():
+    """Size and position of the window. Not every screen has room for 1280 x 840: a laptop at 150% scaling
+    offers 1280 x 680. pywebview centres the window by itself on macOS, but not on Windows."""
     if sys.platform == "win32":
         import ctypes
         from ctypes import wintypes
         user, r = ctypes.windll.user32, wintypes.RECT()
         user.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0)      # SPI_GETWORKAREA: without the taskbar
         scale = user.GetDpiForSystem() / 96
-        return int((r.right - r.left) / scale), int((r.bottom - r.top) / scale)
+        left, top, w, h = (int(v / scale) for v in (r.left, r.top, r.right - r.left, r.bottom - r.top))
+        width, height = min(1280, w), min(840, h)
+        return {"width": width, "height": height, "x": left + (w - width) // 2, "y": top + (h - height) // 2}
     from AppKit import NSScreen, NSWindow, NSWindowStyleMaskTitled
     free = NSScreen.mainScreen().visibleFrame()                      # without menu bar and Dock
     size = NSWindow.contentRectForFrameRect_styleMask_(free, NSWindowStyleMaskTitled).size
-    return int(size.width), int(size.height)
+    return {"width": min(1280, int(size.width)), "height": min(840, int(size.height))}
 
 
 class Diary(logging.Handler):
@@ -86,9 +89,8 @@ def main():
         webbrowser.open(url)
         ctypes.windll.user32.MessageBoxW(None, NO_WEBVIEW2, TITLE, 0x40)
     else:
-        w, h = room()
-        webview.create_window(TITLE, url, width=min(1280, w), height=min(840, h), min_size=(min(980, w), min(640, h)),
-                              background_color="#121212")
+        spot = place()
+        webview.create_window(TITLE, url, **spot, min_size=(min(980, spot["width"]), min(640, spot["height"])), background_color="#121212")
         webview.start()                                              # until the window is closed
     server.leave()
 

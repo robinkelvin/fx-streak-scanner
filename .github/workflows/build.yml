@@ -47,21 +47,24 @@ jobs:
       - name: Rules, security, bad days, speed
         run: python -m unittest discover -v tests
       - name: The window, the chart and the drawing tools
+        if: ${{ !cancelled() }}                       # one failure must not hide the next one
         run: python tests/window_test.py pictures
 
       - name: Build the app
+        if: ${{ !cancelled() }}
         run: python -m PyInstaller --noconfirm --log-level WARN packaging/FXStreakScanner.spec
       - name: Make the installer
-        if: matrix.name == 'windows'
+        if: ${{ !cancelled() && matrix.name == 'windows' }}
         shell: pwsh
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVer=$(Get-Content app\version.txt)" windows\installer.iss'
       - name: Zip the app
-        if: matrix.name == 'macos'
+        if: ${{ !cancelled() && matrix.name == 'macos' }}
         run: ditto -c -k --keepParent "dist/FX Streak Scanner.app" "dist/FXStreakScanner-macos-$(cat app/version.txt).zip"
       - name: Install and start what users will download
+        if: ${{ !cancelled() }}
         run: python tests/app_test.py pictures
       - name: Ask Windows Defender about the installer
-        if: matrix.name == 'windows'
+        if: ${{ !cancelled() && matrix.name == 'windows' }}
         continue-on-error: true
         shell: pwsh
         run: |
