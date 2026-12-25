@@ -33,7 +33,13 @@ header{display:grid;gap:6px;margin-bottom:24px;max-width:860px}
 .board{height:100vh;display:grid;grid-template:auto minmax(240px,1fr) auto/minmax(0,1fr)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 12px;border-bottom:1px solid var(--line)}
 .bar .sym{font-size:17px;font-weight:600}.bar .btn{padding:4px 10px}.bar .icon{padding:4px 8px}.bar .acts{margin-left:auto}.bar p{flex-basis:100%}
-.plot{position:relative;min-height:0;overflow:hidden}.canvas{position:absolute;inset:0;-webkit-user-select:none;user-select:none}
+.plot{display:grid;grid-template-columns:auto minmax(0,1fr);min-height:0;overflow:hidden;container-type:size}
+.pens{display:grid;align-content:start;gap:2px;padding:6px 4px;border-right:1px solid var(--line)}
+.pens button{display:grid;place-items:center;width:30px;height:28px;padding:0;background:none;border:0;border-radius:6px;color:var(--soft)}.pens button:hover{background:var(--panel);color:var(--ink)}.pens [aria-pressed=true]{background:var(--raise);color:var(--ink)}
+.pens svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;stroke-linejoin:round}.pens [data-pen=ruler],.pens [data-pen=trash]{margin-bottom:9px}
+@container (max-height:300px){.pens{grid-template-columns:30px 30px}.pens [data-pen]{margin:0}}
+.toast{position:absolute;z-index:4;left:50%;bottom:44px;transform:translateX(-50%);padding:5px 14px;border-radius:8px;background:var(--raise);border:1px solid #444;white-space:nowrap}.toast[hidden]{display:none}.toast .link{margin-left:8px;color:var(--ink)}
+.pane{position:relative;overflow:hidden}.canvas{position:absolute;inset:0;-webkit-user-select:none;user-select:none}
 .leg{position:absolute;z-index:3;left:6px;top:6px;padding:2px 6px;border-radius:4px;background:rgba(18,18,18,.75);pointer-events:none;font-size:13px;color:var(--soft)}
 .leg div{display:flex;flex-wrap:wrap;gap:0 12px}.leg b{font-weight:400}.up{color:#2bb89f}.dn{color:#ff6b76}
 .leg i{display:inline-block;width:14px;height:2px;margin-right:6px;vertical-align:middle;background:var(--blue)}.leg i.area{height:10px;background:rgba(51,140,237,.25)}

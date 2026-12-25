@@ -6,6 +6,7 @@ const STR = {
   updated: ["Updated {a}", "更新时间：{a}"], scanFail: ["Update failed. Showing older prices.", "更新失败，目前显示的是旧行情"],
   missing: ["{a} pairs did not load", "有 {a} 个货币对没有数据"],
   update: ["Update to {a}", "升级到 {a}"], updating: ["Opening download…", "正在打开下载…"], updFail: ["Update failed", "升级失败"],
+  err_offline: ["Yahoo Finance cannot be reached. Check your internet connection.", "连不上 Yahoo 财经，请检查网络。"], err_limited: ["Yahoo Finance is limiting requests. The app tries again in 10 minutes.", "Yahoo 财经暂时限制了访问，程序会在 10 分钟后重试。"],
   first: ["Loading 20 years of weekly prices", "首次启动，正在下载 20 年的周线行情"], firstSub: ["This takes about 20 seconds the first time.", "大约需要 20 秒，以后会快很多。"],
 
   h_high: ["Check {a} first", "本周先看 {a}"], h_medium: ["No strong setup this week. {a} comes closest.", "本周没有特别好的反转机会，相对较好的是 {a}"],
@@ -26,6 +27,9 @@ const STR = {
   frame: ["Timeframe", "周期"], f_W: ["W", "周"], f_D: ["D", "日"], f_4H: ["4H", "4小时"], fit: ["Reset view", "重置视图"], big: ["Full width (Esc to leave)", "放大图表（按 Esc 退出）"],
   tv: ["Open this pair in TradingView", "在 TradingView 打开这个货币对"], chartOf: ["{a} price chart", "{a} K 线图"], loading: ["Loading prices…", "正在加载行情…"], noBars: ["No prices for this timeframe.", "没有这个周期的行情。"],
   sup: ["Support", "支撑"], res: ["Resistance", "阻力"],
+  pens: ["Drawing tools", "画线工具"], pen_move: ["Select and move", "选择和移动"], pen_line: ["Trend line", "趋势线"], pen_ray: ["Ray", "射线"], pen_level: ["Horizontal line", "水平线"], pen_zone: ["Rectangle", "矩形"], pen_fib: ["Fibonacci retracement", "斐波那契回撤"], pen_ruler: ["Measure", "测量"],
+  pen_magnet: ["Magnet: stick to candle highs and lows", "磁铁：自动吸附到 K 线高低点"], pen_trash: ["Delete the selected drawing, or all", "删除选中的画线，没选中则全部删除"], delOne: ["Delete drawing", "删除这条画线"], erased: ["Deleted.", "已删除。"], undo: ["Undo", "撤销"], notSaved: ["Your last change could not be saved.", "刚才的修改没有保存成功。"],
+  candle: ["1 candle", "1 根 K 线"], candles: ["{a} candles", "{a} 根 K 线"],
   late: ["Prices for this pair are out of date.", "这个货币对的行情没有更新，请谨慎参考。"], noisy: ["Yahoo's data for this pair has many bad prices.", "这个货币对的数据源错误较多，请以你的平台为准。"],
 
   why: ["Why this rating", "评级依据"],

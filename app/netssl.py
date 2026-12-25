@@ -1,26 +1,23 @@
-#!/usr/bin/env python3
-"""
-Shared TLS context.
+"""One TLS context for every request.
 
-A PyInstaller-frozen app has no access to the system CA store, so
-``ssl.create_default_context()`` fails every HTTPS request with
-``CERTIFICATE_VERIFY_FAILED``. We ship ``certifi`` and point the context at its
-CA bundle; in a normal (non-frozen) Python run certifi is optional and we fall
-back to the system defaults.
+The packaged app cannot see the certificates OpenSSL looks for, so it brings certifi's. On
+Windows the system's own are read as well: antivirus programs that inspect traffic add theirs.
 """
 
 import ssl
+import threading
 
-_CTX = None
+_lock, _context = threading.Lock(), None
 
 
 def make_context():
-    global _CTX
-    if _CTX is not None:
-        return _CTX
-    try:
-        import certifi
-        _CTX = ssl.create_default_context(cafile=certifi.where())
-    except Exception:
-        _CTX = ssl.create_default_context()
-    return _CTX
+    global _context
+    with _lock:
+        if _context is None:
+            _context = ssl.create_default_context()
+            try:
+                import certifi
+                _context.load_verify_locations(certifi.where())
+            except ImportError:
+                pass                                  # plain Python: the system's certificates
+        return _context

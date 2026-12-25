@@ -6,6 +6,9 @@
 
 import concurrent.futures
 import datetime as dt
+import functools
+import os
+import re
 
 import engine
 import journal
@@ -15,11 +18,40 @@ import paths
 SCHEMA = 5
 LISTS = ("high", "medium", "low", "streak", "quiet", "exotic")     # in ranked order
 WORKERS = 6
+GIVE_UP = 6                 # this many failures before the first success: stop trying
+NUMBERS = {"port": (1024, 65535), "rescan_hours": (0.5, 168), "doji_body_pct": (0, 0.9)}
+BASICS = {"auto_update": True, "update_repo": "robinkelvin/fx-streak-scanner", "pairs": []}
 
 
 def load_config():
     paths.ensure_config()
-    return paths.read_json(paths.CONFIG_PATH, None) or paths.read_json(paths.DEFAULT_CONFIG_PATH, {})
+    return _config(os.path.getmtime(paths.CONFIG_PATH))
+
+
+@functools.lru_cache(1)
+def _config(_changed):
+    """The shipped defaults with the user's config.json on top. A typo in that file must
+    not stop the app, so whatever makes no sense is left out and noted in app.log."""
+    cfg, own = paths.read_json(paths.DEFAULT_CONFIG_PATH, {}), paths.read_json(paths.CONFIG_PATH, {})
+    own = own if isinstance(own, dict) else {}
+    for k, (lo, hi) in NUMBERS.items():
+        if k in own and not (type(own[k]) in (int, float) and lo <= own[k] <= hi):
+            paths.log(f"config.json: {k} must be a number from {lo} to {hi}")
+            del own[k]
+    for k, ok in (("auto_update", lambda v: type(v) is bool), ("update_repo", lambda v: re.fullmatch(r"[\w-]+/[\w.-]+", str(v)))):
+        if k in own and not ok(own[k]):
+            paths.log(f"config.json: {k} is not valid")
+            del own[k]
+    if "pairs" in own:
+        rows = own.pop("pairs")
+        good = {p["symbol"]: {"symbol": p["symbol"], "name": f"{p['symbol'][:3]}/{p['symbol'][3:6]}"}
+                for p in (rows if isinstance(rows, list) else [])
+                if isinstance(p, dict) and re.fullmatch(r"[A-Z]{6}=X", str(p.get("symbol")))}
+        if not good or len(good) < len(rows):
+            paths.log('config.json: some pairs are not written like {"symbol": "EURUSD=X", "name": "EUR/USD"}')
+        if good:
+            own["pairs"] = list(good.values())
+    return {**BASICS, **cfg, **own}
 
 
 def sig(x, n=7):
@@ -43,7 +75,7 @@ def scan_pair(pair, cfg, now):
     row = {
         "symbol": symbol, "name": pair["name"], "group": group,
         "price": sig((forming or last)["c"]), "week": last["week"],
-        "late": last["week"] < closed_key or stale,
+        "late": last["week"] < closed_key or bool(stale),
         "run": f["run"], "dir": f["dir"], "stretch": round(f["stretch"], 2),
         "side": -1 if f["stretch"] > 0 else 1,
         "rsi": round(f["rsi"]), "atr": sig(f["atr"]), "ema": sig(f["ema"]),
@@ -53,7 +85,10 @@ def scan_pair(pair, cfg, now):
         "noisy": noisy > 10,
     }
     returns = {b["week"]: b["c"] / a["c"] - 1 for a, b in zip(recent, recent[1:])}
-    return row, engine.events(group, closed, feats), returns
+    past = engine.events(group, closed, feats)
+    if group == "exotic":                    # two thirds of all pairs, and only their streaks are used
+        past = [e for e in past if e.run >= engine.STREAK]
+    return row, past, returns, stale
 
 
 def classify(p):
@@ -77,24 +112,32 @@ def usd_rates(pairs):
     return {k: sig(v) for k, v in rates.items()}
 
 
+def reason(err):
+    """A word the interface can translate, or the text of the error."""
+    return "limited" if isinstance(err, market.Limited) else "offline" if isinstance(err, OSError) else str(err)[:200]
+
+
 def scan(progress=lambda done, total: None):
     cfg, now = load_config(), dt.datetime.now(dt.timezone.utc)
     todo = cfg["pairs"]
-    pairs, evs, returns, errors = [], [], {}, []
+    pairs, evs, returns, errors, failed = [], [], {}, [], 0
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
         jobs = {pool.submit(scan_pair, p, cfg, now): p for p in todo}
         for done, job in enumerate(concurrent.futures.as_completed(jobs), 1):
             p = jobs[job]
             try:
-                row, e, r = job.result()
+                row, e, r, problem = job.result()
                 pairs.append(row)
                 evs += e
                 returns[row["symbol"]] = r
             except Exception as err:  # noqa: BLE001 - one bad pair must not stop the scan
-                errors.append({"name": p["name"], "error": str(err)[:200]})
+                problem = err
+                errors.append({"name": p["name"], "error": reason(err)})
+            failed += problem is not None
+            if done == failed == min(GIVE_UP, len(todo)) or failed > len(todo) / 2:
+                pool.shutdown(wait=False, cancel_futures=True)
+                raise RuntimeError(reason(problem))          # the previous scan stays as it is
             progress(done, len(todo))
-    if len(pairs) < len(todo) / 2:
-        raise RuntimeError(f"only {len(pairs)} of {len(todo)} pairs loaded; keeping the previous scan")
 
     evidence = engine.build_evidence(evs)
     for p in pairs:
@@ -121,10 +164,10 @@ def scan(progress=lambda done, total: None):
 
 def is_due(snapshot, now, max_age_hours=6):
     """A scan is due after every weekly close, and when the prices are old."""
-    if not snapshot or snapshot.get("schema") != SCHEMA:
+    if not isinstance(snapshot, dict) or snapshot.get("schema") != SCHEMA or not snapshot.get("generated"):
         return True
     close = market.week_close(market.last_closed_week(now)).timestamp()
-    if snapshot["generated"] < close:
+    if not close <= snapshot["generated"] <= now.timestamp() + 300:      # later than now: the clock was wrong
         return True
     if now.weekday() == 5 or (now.weekday() == 4 and now.hour >= 23):
         return False                         # market shut and we already have the close

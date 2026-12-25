@@ -1,20 +1,13 @@
-; ============================================================================
-;  installer.iss  -  Inno Setup script -> builds FXStreakScanner-Setup-X.Y.Z.exe
+; Turns dist\FXStreakScanner (made by packaging\FXStreakScanner.spec) into the one-click
+; installer dist\FXStreakScanner-Setup-X.Y.Z.exe. Needs Inno Setup 6 (free), and then:
 ;
-;  Packages the native PyInstaller app (dist\FXStreakScanner\, built from
-;  packaging\FXStreakScanner.spec) into a one-click per-user installer.
+;    ISCC.exe /DAppVer=3.0.0 windows\installer.iss
 ;
-;  Build (from repo root, after PyInstaller has produced dist\FXStreakScanner):
-;     ISCC.exe /DAppVer=2.0.0 windows\installer.iss
-;
-;  Needs Inno Setup 6 (free): https://jrsoftware.org/isdl.php
-;  Installs per-user (no admin). The app keeps settings + history in
-;  %LOCALAPPDATA%\FXStreakScanner, so the program folder stays replaceable and
-;  your data survives every update and reinstall.
-; ============================================================================
+; It installs for one user, without administrator rights. The trader's own files are in
+; %LOCALAPPDATA%\FXStreakScanner, away from the program, and survive updates and uninstalling.
 
 #ifndef AppVer
-  #define AppVer "2.0.0"
+  #error "Pass the version: /DAppVer=X.Y.Z"
 #endif
 
 [Setup]
@@ -39,11 +32,13 @@ UninstallDisplayIcon={app}\FXStreakScanner.exe
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
 Name: "startup";     Description: "Start FX Streak Scanner automatically when I log in"; GroupDescription: "Startup:"; Flags: unchecked
 
+[InstallDelete]
+; parts of an older version that the new one no longer has
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
-; --- the whole native app folder produced by PyInstaller (exe + _internal + data) ---
 Source: "..\dist\FXStreakScanner\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
-; --- docs ---
-Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\FX Streak Scanner";            Filename: "{app}\FXStreakScanner.exe"; Comment: "Open the FX Streak Scanner"
@@ -53,6 +48,3 @@ Name: "{userstartup}\FX Streak Scanner";      Filename: "{app}\FXStreakScanner.e
 
 [Run]
 Filename: "{app}\FXStreakScanner.exe"; Description: "Launch FX Streak Scanner now"; Flags: postinstall nowait skipifsilent
-
-; Note: user data in %LOCALAPPDATA%\FXStreakScanner is intentionally NOT removed on
-; uninstall, so your config and history survive. Delete that folder by hand to wipe it.

@@ -1,0 +1,278 @@
+"""Installs and starts what users download, and looks at it from the outside: does the window open and fill, how
+long does it take, how much memory and processor time does it use, who can talk to it, does it close at once?
+
+    python tests/app_test.py            after building (see packaging/FXStreakScanner.spec); about a minute"""
+
+import glob
+import http.client
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+
+from common import DATA, ROOT, Yahoo, memory
+import paths
+import scanner
+import window_test as window
+
+WINDOWS, CI = sys.platform == "win32", bool(os.environ.get("CI"))
+TITLE, VERSION = "FX Streak Scanner", paths.version()
+check, failed = window.check, window.failed
+
+
+# ---------------------------------------------------------------- looking at another program
+
+if WINDOWS:
+    import ctypes
+    from ctypes import wintypes
+    user, kernel = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    kernel.OpenProcess.restype = wintypes.HANDLE
+    user.SetProcessDPIAware()
+
+    def windows(pid):
+        """[(handle, title, (left, top, right, bottom))] of the visible windows"""
+        found = []
+
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def look(h, _):
+            owner, r, text = wintypes.DWORD(), wintypes.RECT(), ctypes.create_unicode_buffer(200)
+            user.GetWindowThreadProcessId(h, ctypes.byref(owner))
+            if owner.value == pid and user.IsWindowVisible(h):
+                user.GetWindowTextW(h, text, 200), user.GetWindowRect(h, ctypes.byref(r))
+                found.append((h, text.value, (r.left, r.top, r.right, r.bottom)))
+            return True
+        user.EnumWindows(look, 0)
+        return found
+
+    def ask_to_close(pid):
+        for h, *_ in windows(pid):
+            user.PostMessageW(wintypes.HWND(h), 0x10, 0, 0)                       # WM_CLOSE, as the X does
+
+    def seconds(pids):
+        total = 0
+        for pid in pids:
+            t = [wintypes.FILETIME() for _ in range(4)]
+            h = wintypes.HANDLE(kernel.OpenProcess(0x1000, False, pid))
+            if kernel.GetProcessTimes(h, *map(ctypes.byref, t)):
+                total += sum((x.dwHighDateTime << 32) + x.dwLowDateTime for x in t[2:]) / 1e7
+            kernel.CloseHandle(h)
+        return total
+
+    def listening(pid):
+        out = subprocess.run(["netstat", "-ano", "-p", "tcp"], capture_output=True, text=True).stdout
+        return re.findall(rf"TCP\s+(\S+):(\d+)\s+0\.0\.0\.0:0\s+\S+\s+{pid}\b", out)
+else:
+    import AppKit
+    import Quartz
+
+    def windows(pid):
+        seen = Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID)
+        return [(w["kCGWindowNumber"], w.get("kCGWindowName"), tuple(int(w["kCGWindowBounds"][k]) for k in ("X", "Y", "Width", "Height")))
+                for w in seen if w["kCGWindowOwnerPID"] == pid and w["kCGWindowLayer"] == 0 and w["kCGWindowBounds"]["Height"] > 200]
+
+    def ask_to_close(pid):
+        AppKit.NSRunningApplication.runningApplicationWithProcessIdentifier_(pid).terminate()      # as Command+Q does
+
+    def seconds(pids):
+        out = subprocess.run(["ps", "-o", "time=", "-p", ",".join(map(str, pids))], capture_output=True, text=True).stdout.split()
+        return sum(sum(float(x) * 60 ** i for i, x in enumerate(reversed(t.split(":")))) for t in out)
+
+    def listening(pid):
+        out = subprocess.run(["lsof", "-nP", "-a", "-p", str(pid), "-iTCP", "-sTCP:LISTEN", "-Fn"], capture_output=True, text=True).stdout
+        return re.findall(r"^n(\S+):(\d+)$", out, re.M)
+
+
+class App:
+    """A running copy with its own data folder. Without internet unless online: its proxy is an address where nobody listens."""
+
+    def __init__(self, program, data, online=False):
+        self.data, self.helpers = data, set(window.web())
+        env = {k: v for k, v in os.environ.items() if k != "FXS_DATA_DIR"}
+        env |= {"FXS_DATA_DIR": data} if data else {}
+        env |= {} if online else {"HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9"}
+        self.log_path = os.path.join(data or home(), "app.log")
+        self.skip = os.path.getsize(self.log_path) if os.path.exists(self.log_path) else 0
+        self.begun, self.run = time.time(), subprocess.Popen(program if isinstance(program, list) else [program], env=env, cwd=ROOT)
+
+    def log(self):
+        try:
+            with open(self.log_path, encoding="utf-8") as f:
+                f.seek(self.skip)
+                return f.read()
+        except OSError:
+            return ""
+
+    def until(self, what, limit):
+        """Seconds since the start until what() is true, or None"""
+        while time.time() - self.begun < limit:
+            if what():
+                return round(time.time() - self.begun, 1)
+            if self.run.poll() is not None:
+                print(f"        the app ended with {self.run.returncode}")
+                return None
+            time.sleep(.03)
+        return None
+
+    def pids(self):
+        return [self.run.pid, *(p for p in window.web() if p not in self.helpers)]
+
+    def close(self):
+        """(exit code, seconds until it was gone, helper programs left behind)"""
+        start = time.time()
+        ask_to_close(self.run.pid)
+        try:
+            code = self.run.wait(20)
+        except subprocess.TimeoutExpired:
+            self.run.kill()
+            return "had to be stopped", 20, 0
+        took = round(time.time() - start, 1)
+        end = time.time() + 5
+        while (left := len(self.pids()) - 1) and time.time() < end:
+            time.sleep(.1)
+        return code, took, left
+
+
+def home():
+    return os.path.join(os.environ["LOCALAPPDATA"] if WINDOWS else os.path.expanduser("~/Library/Application Support"), "FXStreakScanner")
+
+
+def size(folder):
+    files = [os.path.join(d, f) for d, _, fs in os.walk(folder) for f in fs]
+    return f"{sum(os.path.getsize(f) for f in files if not os.path.islink(f)) / 1e6:.0f} MB in {len(files)} files"
+
+
+# ---------------------------------------------------------------- the test
+
+def install(folder):
+    """Returns the program."""
+    if WINDOWS:
+        setup = os.path.join(ROOT, "dist", f"FXStreakScanner-Setup-{VERSION}.exe")
+        start = time.time()
+        code = subprocess.run([setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", f"/DIR={folder}", f"/LOG={folder}.log"], timeout=120).returncode
+        program = os.path.join(folder, "FXStreakScanner.exe")
+        check("the installer works", code == 0 and os.path.exists(program), f"{os.path.getsize(setup) / 1e6:.0f} MB, installed {size(folder)} in {time.time() - start:.0f} s")
+        return program
+    pack = os.path.join(ROOT, "dist", f"FXStreakScanner-macos-{VERSION}.zip")
+    subprocess.run(["ditto", "-x", "-k", pack, folder], check=True)
+    app = os.path.join(folder, TITLE + ".app")
+    signed = subprocess.run(["codesign", "--verify", "--deep", "--strict", app], capture_output=True, text=True)
+    check("the download can be unpacked, and its seal is intact", signed.returncode == 0, f"{os.path.getsize(pack) / 1e6:.0f} MB, unpacked {size(app)}", signed.stderr.strip())
+    return os.path.join(app, "Contents", "MacOS", "FXStreakScanner")
+
+
+def prepared(program):
+    """A normal start: yesterday's prices are there."""
+    app = App(program, DATA)
+    shown = app.until(lambda: windows(app.run.pid), 30)
+    ready = app.until(lambda: "page ready" in app.log(), 60)
+    check("the window opens and fills", shown and ready, f"window after {shown} s, list and chart after {ready} s", windows(app.run.pid))
+    time.sleep(4)
+    if WINDOWS:
+        print("        colours in the picture:", window.sketch("3-installed"))
+
+    ports = listening(app.run.pid)
+    check("it listens on this computer only", ports and {a for a, _ in ports} == {"127.0.0.1"}, ports)
+    c = http.client.HTTPConnection("127.0.0.1", int(ports[0][1]), timeout=5)
+    c.request("GET", "/api/journal")
+    check("other programs get nothing without the key", c.getresponse().status == 403)
+    c.close()
+
+    pids = app.pids()
+    used, start = seconds(pids), time.time()
+    time.sleep(8)
+    idle = (seconds(pids) - used) / (time.time() - start) * 100
+    check("it is quiet when nothing happens", idle < 5, f"{idle:.1f}% of one processor core, memory: app {memory(pids[0])} MB, web page {memory(*pids[1:])} MB")
+    if WINDOWS:
+        again = subprocess.run([program], env={**os.environ, "FXS_DATA_DIR": DATA}, timeout=30).returncode
+        check("a second start shows the first window", again == 0 and app.run.poll() is None and len(windows(app.run.pid)) >= 1)
+    code, took, left = app.close()
+    check("it closes at once and leaves nothing running", code == 0 and took < 4 and not left, f"code {code}, {took} s, {left} left")
+    check("nothing went wrong meanwhile", "error" not in app.log() and "window:" not in app.log(), app.log().splitlines())
+
+
+def offline(program):
+    """The very first start, without internet."""
+    data = tempfile.mkdtemp(prefix="fxs-offline-")
+    app = App(program, data)
+    told = app.until(lambda: "offline" in app.log(), 60)
+    time.sleep(1)
+    check("without internet it says so and stays open", told and windows(app.run.pid) and app.run.poll() is None and "page error" not in app.log(), f"after {told} s", app.log().splitlines())
+    code, took, _ = app.close()
+    check("and still closes at once", code == 0 and took < 4, f"{took} s")
+    shutil.rmtree(data, ignore_errors=True)
+
+
+def online(program):
+    """With real prices, to see that the packaged app finds its certificates. On the test machines also in the normal data folder."""
+    data = None if CI else tempfile.mkdtemp(prefix="fxs-online-")
+    folder = data or home()
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "config.json"), "w", encoding="utf-8") as f:
+        json.dump({"pairs": [{"symbol": s + "=X"} for s in ("EURUSD", "GBPJPY", "AUDCAD")]}, f)
+    app = App(program, data, online=True)
+    app.until(lambda: "page ready" in app.log() or "scan failed" in app.log(), 60)
+    log = app.log()
+    if "limited" in log or "429" in log:
+        print("        Yahoo refuses requests from this machine, so real prices were not tested; the secure connection works")
+    else:
+        snap = paths.read_json(os.path.join(folder, "prices", "scan.json"), {})
+        check("real prices arrive over a secure connection", "page ready" in log and len(snap.get("pairs", [])) == 3,
+              [(p["name"], p["price"], p["week"], p["stretch"]) for p in snap.get("pairs", [])], log.splitlines())
+    app.close()
+    if data:
+        shutil.rmtree(data, ignore_errors=True)
+
+
+def only_windows(program, folder):
+    """Update, missing WebView2, uninstall"""
+    old = os.path.join(folder, "_internal", "left-over.txt")
+    with open(old, "w") as f:
+        f.write("from an older version")
+    app = App(program, DATA)
+    app.until(lambda: "page ready" in app.log(), 60)
+    app.close()
+    install(folder)
+    app = App(program, DATA)
+    check("an update replaces the old files and works", app.until(lambda: "page ready" in app.log(), 60) and not os.path.exists(old))
+    app.close()
+
+    code = ("import sys; sys.path.insert(0, 'app'); import desktop, webbrowser; desktop.has_webview2 = lambda: False; desktop.open_already = lambda: False; "
+            "webbrowser.open = lambda url: desktop.paths.log('browser ' + url[:17]); desktop.main()")
+    app = App([sys.executable, "-c", code], DATA)
+    told = app.until(lambda: windows(app.run.pid) and "browser http://127.0.0.1" in app.log(), 30)
+    print("       ", windows(app.run.pid))
+    check("without WebView2 it opens in the browser and explains why", told and any(t == TITLE for _, t, _ in windows(app.run.pid)), app.close())
+
+    subprocess.run([glob.glob(os.path.join(folder, "unins*.exe"))[0], "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], timeout=60)
+    end = time.time() + 20
+    while os.path.exists(program) and time.time() < end:
+        time.sleep(.2)
+    check("uninstalling removes the program and keeps the trader's files", not os.path.exists(program) and (not CI or os.path.exists(os.path.join(home(), "config.json"))),
+          os.listdir(folder) if os.path.exists(folder) else "folder gone")
+
+
+if __name__ == "__main__":
+    began, place = time.time(), os.path.join(tempfile.mkdtemp(prefix="fxs-app-"), "FX Streak Scanner")
+    if window.SHOTS:
+        os.makedirs(window.SHOTS, exist_ok=True)
+    window.web()
+    try:
+        paths.ensure_config()
+        Yahoo()
+        scanner.scan()
+        exe = install(place)
+        for step in (prepared, offline, online):
+            step(exe)
+        if WINDOWS:
+            only_windows(exe, place)
+    except Exception:  # noqa: BLE001
+        traceback.print_exc()
+        failed.append("the test itself")
+    shutil.rmtree(os.path.dirname(place), ignore_errors=True)
+    print(f"\n{'FAILED: ' + ', '.join(failed) if failed else 'all fine'}  ({time.time() - began:.0f} s)")
+    sys.exit(bool(failed))

@@ -1,0 +1,81 @@
+name: test and build
+
+# Tests the app and builds the installers on real Windows and macOS machines, for every push
+# and, through release.yml, for every release. The finished installers are tried out as well.
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, file: 'dist/FXStreakScanner-Setup-*.exe' }
+          - { name: macos, os: macos-latest, file: 'dist/FXStreakScanner-macos-*.zip' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install the packages, but only the exact files we have the checksums of
+        run: |
+          list=packaging/requirements-${{ matrix.name }}.txt
+          grep -A1 '^setuptools' $list > "$RUNNER_TEMP/first.txt"      # builds one of the others
+          python -m pip install --require-hashes --no-deps -r "$RUNNER_TEMP/first.txt"
+          python -m pip install --require-hashes --no-deps --no-build-isolation -r $list
+
+      - name: Rules, security, bad days, speed
+        run: python -m unittest discover -v tests
+      - name: The window, the chart and the drawing tools
+        run: python tests/window_test.py pictures
+
+      - name: Build the app
+        run: python -m PyInstaller --noconfirm --log-level WARN packaging/FXStreakScanner.spec
+      - name: Make the installer
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVer=$(Get-Content app\version.txt)" windows\installer.iss'
+      - name: Zip the app
+        if: matrix.name == 'macos'
+        run: ditto -c -k --keepParent "dist/FX Streak Scanner.app" "dist/FXStreakScanner-macos-$(cat app/version.txt).zip"
+      - name: Install and start what users will download
+        run: python tests/app_test.py pictures
+      - name: Ask Windows Defender about the installer
+        if: matrix.name == 'windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $scan = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $scan -SignatureUpdate | Select-Object -Last 2
+          & $scan -Scan -ScanType 3 -DisableRemediation -File (Resolve-Path dist\FXStreakScanner-Setup-*.exe)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: pictures

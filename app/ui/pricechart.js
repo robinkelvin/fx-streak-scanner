@@ -1,8 +1,10 @@
 "use strict";
 /* The price chart: TradingView's open-source Lightweight Charts, with a trade plan drawn on
-   it that can be dragged like TradingView's own long and short position tools.
+   it that can be dragged like TradingView's own long and short position tools, and the
+   drawing tools of drawings.js as .ink.
 
-   priceChart(el, on)   on.hover(bar | null), on.drag(key, price), on.menu(price, x, y)
+   priceChart(el, on)   on.hover(bar | null), on.drag(key, price), on.menu(price, x, y, more),
+                        on.corner(): right and bottom edge of what covers the top left corner
      .bars(rows, digits, pip, steps)   rows: [time, o, h, l, c, average, atr]; steps: the
                                   average only changes once a week (daily and 4-hour candles)
      .plan({entry, stop, target, label: {entry, stop, target}, ok, atr, pips})
@@ -28,11 +30,18 @@ function priceChart(el, on) {
   const candles = chart.addCandlestickSeries({ upColor: UP, downColor: DOWN, wickUpColor: UP, wickDownColor: DOWN, borderVisible: false, lastValueVisible: false });
   const scale = chart.timeScale(), axis = chart.priceScale("right");
 
-  let rows = [], pip = .0001, digits = 5, steps = false, plan = null, marks = [], pills = [], hot = null, held = null, grip = 0, cursor = null, auto = true, lang = LANG, redraw = () => {};
+  let rows = [], times = [], pip = .0001, digits = 5, steps = false, plan = null, marks = [], pills = [], hot = null, grab = null, cursor = null, auto = true, lang = LANG, redraw = () => {};
   const keys = () => plan ? ["stop", "target", "entry"].filter(k => plan[k] > 0) : [];
   const yOf = v => candles.priceToCoordinate(v);
   const width = () => chart.paneSize().width, height = () => chart.paneSize().height;
   const nowX = () => { const x = scale.logicalToCoordinate(rows.length - 1); return x == null ? null : x + scale.options().barSpacing / 2; };
+  const priceAt = y => { const v = candles.coordinateToPrice(y); return v == null ? null : +(Math.round(v / pip) * pip).toFixed(digits); };
+  const ink = drawings({
+    get rows() { return rows; }, get times() { return times; }, get pip() { return pip; },
+    get unit() { return !steps ? 5 : typeof rows[0]?.[0] === "string" ? 1 : 1 / 6; },      // trading days per candle
+    x: i => scale.logicalToCoordinate(i), index: x => scale.coordinateToLogical(x), y: yOf, price: priceAt, text: v => v.toFixed(digits),
+    width, height, corner: on.corner, chip, redraw: () => redraw(),
+  }, on);
 
   /* ---------- what is painted under and over the candles ---------- */
   function under({ context: g, mediaSize: { width: w } }) {
@@ -48,6 +57,7 @@ function priceChart(el, on) {
       const x = Math.max(0, nowX()), e = yOf(plan.entry);
       for (const [k, c] of [["target", "rgba(8,153,129,.18)"], ["stop", "rgba(242,54,69,.18)"]]) { const y = yOf(plan[k]); g.fillStyle = c; g.fillRect(x, Math.min(e, y), Math.max(0, w - x), Math.abs(e - y)); }
     }
+    ink.under(g);
     g.strokeStyle = "#6b6b6b"; g.lineWidth = 1; g.setLineDash([2, 4]);
     for (const m of marks) stroke(g, 0, w, Math.round(yOf(m.v)) + .5);
     g.setLineDash([]);
@@ -55,16 +65,19 @@ function priceChart(el, on) {
   function over({ context: g, mediaSize: { width: w, height: tall } }) {
     pills = []; if (!rows.length) return;
     g.font = `12px ${font}`; g.textBaseline = "middle";
-    for (const m of spread(marks.map(m => ({ ...m, y: yOf(m.v) })).filter(m => m.y > 64 && m.y < tall - 12), 64, tall - 12)) chip(g, m.name, 6, m.y, "rgba(43,43,43,.9)", "#d0d0d0");      // 64: clear of the legend
+    ink.paint(g);
+    const named = [...marks.map(m => ({ ...m, back: "rgba(43,43,43,.9)", ink: "#d0d0d0" })), ...ink.prices()].map(m => ({ ...m, y: yOf(m.v) })).filter(m => m.y > 0 && m.y < tall);
+    const [cx, cy] = on.corner(), low = m => m.y > cy + 5;      // under the legend, or beside it
+    for (const [list, x, top] of [[named.filter(low), 6, cy + 14], [named.filter(m => !low(m)), cx + 8, 12]]) for (const m of spread(list, top, tall - 12)) chip(g, m.name, x, m.y, m.back, m.ink);
     const x = Math.min(w, Math.max(0, nowX())), spots = places();
     for (const k of keys()) {
       const y = yOf(plan[k]); if (y == null || y < 0 || y > tall) continue;
-      const on = hot === k || held === k, crisp = Math.round(y) + .5;
-      g.strokeStyle = k === "entry" ? "#bdbdbd" : PLAN[k]; g.lineWidth = on ? 2 : 1;
+      const crisp = Math.round(y) + .5;
+      g.strokeStyle = k === "entry" ? "#bdbdbd" : PLAN[k]; g.lineWidth = hot === k || grab?.k === k ? 2 : 1;
       g.setLineDash([5, 4]); stroke(g, 0, x, crisp); g.setLineDash([]); stroke(g, x, w, crisp); g.lineWidth = 1;
     }
     for (const p of spots) if (plan?.[p.k]) pills.push({ ...p, x: chip(g, p.off + plan.label[p.k], -6, p.y, PLAN[p.k], "#fff", w) });
-    if (cursor && plan?.ok && !held && !pills.some(p => Math.abs(p.y - cursor.y) < 24)) {      // how far the cursor is from the entry
+    if (cursor && plan?.ok && !grab && !ink.pen && !pills.some(p => Math.abs(p.y - cursor.y) < 24)) {      // how far the cursor is from the entry
       const v = candles.coordinateToPrice(cursor.y), d = Math.round((v - plan.entry) / pip);
       chip(g, `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d).toLocaleString("en-US")} ${plan.pips} · ${(Math.abs(v - plan.entry) / plan.atr).toFixed(1)} ATR`, -6, cursor.y, "rgba(43,43,43,.95)", "#efefef", w);
     }
@@ -93,7 +106,7 @@ function priceChart(el, on) {
     attached: p => { redraw = p.requestUpdate; },
     paneViews: () => views,
     priceAxisViews: () => tags,
-    hitTest: (x, y) => { const k = near(x, y); return k ? { cursorStyle: "ns-resize", externalId: k, zOrder: "top" } : null; },
+    hitTest: (x, y) => { const s = !ink.pen && near(x, y) ? "ns-resize" : rows.length && ink.cursor(x, y); return s ? { cursorStyle: s, externalId: s, zOrder: "top" } : null; },
     /* Keep the plan in view, unless a level is so far off that the candles would be squashed. */
     autoscaleInfo: (from, to) => {
       const seen = rows.slice(Math.max(0, Math.floor(from)), Math.ceil(to) + 1); if (!seen.length || !plan) return null;
@@ -111,20 +124,34 @@ function priceChart(el, on) {
     for (const k of keys()) { const d = Math.abs(yOf(plan[k]) - y); if (d < gap) { best = k; gap = d; } }
     return best;
   }
+  /* A level of the plan follows the mouse, and catches on horizontal lines and Fibonacci levels. */
+  function pull(k, y0) {
+    const grip = pills.find(p => p.k === k)?.off ? 0 : yOf(plan[k]) - y0;
+    return { k, move(x, y) { const v = ink.level(x, y + grip)?.v ?? priceAt(y + grip); if (v > 0) on.drag(k, v); }, drop() {} };
+  }
   const at = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const priceAt = y => { const v = candles.coordinateToPrice(y); return v == null ? null : Math.round(v / pip) * pip; };
-  const swallow = e => { if (held) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } };
+  const swallow = e => { if (grab) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } };
   el.addEventListener("pointerdown", e => {
-    const [x, y] = at(e); if (e.button || !(held = near(x, y, e.pointerType === "touch" ? 16 : 6))) return;
-    swallow(e); grip = pills.find(p => p.k === held)?.off ? 0 : yOf(plan[held]) - y; auto = axis.options().autoScale; axis.applyOptions({ autoScale: false });      // the scale must not run away under the cursor
+    const [x, y] = at(e); if (e.button || grab || x > width() || y > height()) return;
+    const k = !ink.pen && near(x, y, e.pointerType === "touch" ? 16 : 6);
+    if (!(grab = k ? pull(k, y) : ink.press(x, y, e))) return;
+    swallow(e); auto = axis.options().autoScale; axis.applyOptions({ autoScale: false });      // the scale must not run away under the cursor
     addEventListener("pointermove", move); addEventListener("pointerup", drop); addEventListener("pointercancel", drop);
   }, true);
   for (const name of ["mousedown", "touchstart"]) el.addEventListener(name, swallow, { capture: true, passive: false });
-  const move = e => { if (!e.buttons) return drop(); const v = priceAt(at(e)[1] + grip); if (v > 0) on.drag(held, v); };
-  const drop = () => { held = null; removeEventListener("pointermove", move); removeEventListener("pointerup", drop); removeEventListener("pointercancel", drop); axis.applyOptions({ autoScale: auto }); redraw(); };
-  el.addEventListener("pointermove", e => { const k = held || near(...at(e)); if (k !== hot) { hot = k; redraw(); } });
-  el.addEventListener("pointerleave", () => { hot = null; redraw(); });
-  el.addEventListener("contextmenu", e => { e.preventDefault(); const [x, y] = at(e); if (x < width() && y < height() && plan) on.menu(priceAt(y), x, y); });
+  const move = e => { if (!e.buttons) return drop(); grab.move(...at(e), e); };
+  const drop = () => { const was = grab; grab = null; removeEventListener("pointermove", move); removeEventListener("pointerup", drop); removeEventListener("pointercancel", drop); axis.applyOptions({ autoScale: auto }); was.drop(); redraw(); };
+  el.addEventListener("pointermove", e => {
+    if (grab || !rows.length) return;
+    const p = at(e), k = ink.pen ? null : near(...p); ink.hover(...p, e, !k);
+    if (k !== hot) { hot = k; redraw(); }
+  });
+  el.addEventListener("pointerleave", () => { hot = null; if (!grab) ink.leave(); redraw(); });
+  el.addEventListener("contextmenu", e => {
+    e.preventDefault(); if (ink.pen) return ink.use(null);
+    const [x, y] = at(e); if (x > width() || y > height() || !plan) return;
+    const line = ink.level(x, y); on.menu(line?.v ?? priceAt(y), x, y, { fib: line?.f, drawing: ink.pick(x, y) });
+  });
   chart.subscribeCrosshairMove(p => { cursor = p.point || null; on.hover(p.point && rows[p.logical] || null); });
 
   /* ---------- outside world ---------- */
@@ -132,6 +159,7 @@ function priceChart(el, on) {
   return {
     bars(next, d, size, weekly) {
       rows = next; pip = size; digits = d; steps = weekly;
+      times = rows.map(r => typeof r[0] === "string" ? Date.parse(r[0] + "T00:00Z") / 1000 : r[0] + 10800);      // as dates at the broker, where a day ends at 5pm in New York
       for (const x of [avg, candles]) x.applyOptions({ priceFormat: { type: "price", precision: d, minMove: 10 ** -d } });      // the axis follows the first one
       candles.setData(rows.map(bar));
       avg.setData(rows.filter(r => r[5]).map(r => ({ time: chartTime(r[0]), value: r[5] })));
@@ -146,7 +174,7 @@ function priceChart(el, on) {
       scale.applyOptions({ barSpacing: space, rightOffset: Math.round(Math.min(210, Math.max(180, width() * .27)) / space) });
       scale.resetTimeScale(); axis.applyOptions({ autoScale: true });
     },
-    priceAt, yOf, chart,      // for tests
+    ink, priceAt, yOf, chart,      // the last three for tests
   };
 }
 

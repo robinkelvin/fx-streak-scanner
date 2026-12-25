@@ -5,15 +5,16 @@ normal week's range (ATR)? We call that "stretch". See docs/RESEARCH.md for why
 this replaced the old 0-100 reversal score.
 """
 
+import collections
 import math
+import sys
 
 EMA_WEEKS, ATR_WEEKS, RSI_WEEKS = 20, 14, 14
 WARMUP = 60                 # weeks before indicators are trusted
 FAR, STRETCHED, NEAR, CALM = 2.5, 2.0, 1.5, 1.0
 STREAK = 3                  # weeks in a row
 ERAS = (("2001", "2008"), ("2008", "2014"), ("2014", "2020"), ("2020", "9999"))
-HORIZONS = (1, 2, 4)        # weeks ahead
-MAIN_HORIZON = 4
+HOLD = 4                    # weeks
 BUCKETS = ((0, 1), (1, 1.5), (1.5, 2), (2, 2.5), (2.5, 99))
 COST = {"major": 0.0002, "cross": 0.00035, "exotic": 0.0015}   # round trip, fraction of price
 
@@ -85,44 +86,44 @@ def rating(group, size, run):
 
 # ---------------------------------------------------------------- evidence
 
+Event = collections.namedtuple("Event", "week group rating size run side streak_side week1 hold cost")
+
+
 def events(group, bars, feats):
-    """What happened after every past week. `fade[h]` is the profit, in ATR, of
-    betting against the stretch at the next open and closing h weeks later."""
+    """What happened after every past week. week1 and hold are the profit, in ATR, of buying at
+    the next open and selling 1 or HOLD weeks later (None: not there yet). side is the bet
+    against the stretch and streak_side the one against the streak: 1 buys, -1 sells."""
     out, n = [], len(bars)
     for t in range(WARMUP, n - 1):
         f = feats[t]
         if not f["stretch"]:
             continue
         entry, side = bars[t + 1]["o"], -1 if f["stretch"] > 0 else 1
-        out.append({
-            "week": bars[t]["week"], "group": group,
-            "rating": rating(group, abs(f["stretch"]), f["run"] if f["dir"] == -side else 0),
-            "size": abs(f["stretch"]), "run": f["run"],
-            "move": {h: (bars[t + h]["c"] - entry) / f["atr"] for h in HORIZONS if t + h < n},
-            "side": side, "streak_side": -f["dir"],
-            "cost": COST[group] * entry / f["atr"],
-        })
+        week1, hold = ((bars[t + h]["c"] - entry) / f["atr"] if t + h < n else None for h in (1, HOLD))
+        out.append(Event(sys.intern(bars[t]["week"]), group,
+                         rating(group, abs(f["stretch"]), f["run"] if f["dir"] == -side else 0),
+                         abs(f["stretch"]), f["run"], side, -f["dir"], week1, hold, COST[group] * entry / f["atr"]))
     return out
 
 
-def summarise(evs, h=MAIN_HORIZON, side="side"):
+def summarise(evs, side="side"):
     """Mean result with a t-statistic that is honest about overlap: pairs in the
     same week are one cluster, and neighbouring weeks share holding periods."""
     weeks, total, wins, n, cost = {}, 0.0, 0, 0, 0.0
     for e in evs:
-        if h in e["move"]:
-            v = e["move"][h] * e[side]
-            s = weeks.setdefault(e["week"], [0.0, 0])
+        if e.hold is not None:
+            v = e.hold * getattr(e, side)
+            s = weeks.setdefault(e.week, [0.0, 0])
             s[0] += v
             s[1] += 1
-            total, wins, n, cost = total + v, wins + (v > 0), n + 1, cost + e["cost"]
+            total, wins, n, cost = total + v, wins + (v > 0), n + 1, cost + e.cost
     if n < 30:
         return {"n": n, "mean": None, "win": None, "t": None, "net": None}
     mean = total / n
     u = [s - mean * k for _, (s, k) in sorted(weeks.items())]
     var = sum(x * x for x in u)
-    for lag in range(1, h):
-        var += 2 * (1 - lag / h) * sum(a * b for a, b in zip(u[lag:], u))
+    for lag in range(1, HOLD):
+        var += 2 * (1 - lag / HOLD) * sum(a * b for a, b in zip(u[lag:], u))
     t = total / math.sqrt(var) if var > 0 else 0.0
     return {"n": n, "mean": round(mean, 4), "win": round(wins / n, 4), "t": round(t, 2),
             "net": round(mean - cost / n, 4)}
@@ -132,9 +133,9 @@ def portfolio(evs, pick, side):
     """Trade every picked signal for one week, 1% risk per ATR, 4% total cap."""
     weeks = {}
     for e in evs:
-        w = weeks.setdefault(e["week"], [])
-        if pick(e) and 1 in e["move"]:
-            w.append(e["move"][1] * e[side] - e["cost"])
+        w = weeks.setdefault(e.week, [])
+        if pick(e):
+            w.append(e.week1 * getattr(e, side) - e.cost)
     curve, r, cum, peak, dd = [], [], 0.0, 0.0, 0.0
     for i, k in enumerate(sorted(weeks)):
         x = sum(weeks[k]) * min(1.0, 4 / max(len(weeks[k]), 1))
@@ -162,28 +163,28 @@ def verdict(stat):
 
 
 def build_evidence(evs):
-    g10 = [e for e in evs if e["group"] != "exotic"]
-    exo = [e for e in evs if e["group"] == "exotic"]
-    rated = {k: [e for e in g10 if e["rating"] == k] for k in ("high", "medium", "low")}
-    streak = lambda xs: [e for e in xs if e["run"] >= STREAK]
+    g10 = [e for e in evs if e.group != "exotic"]
+    exo = [e for e in evs if e.group == "exotic"]
+    rated = {k: [e for e in g10 if e.rating == k] for k in ("high", "medium", "low")}
+    streak = lambda xs: [e for e in xs if e.run >= STREAK]
     rows = {k: summarise(v) for k, v in rated.items()}
     rows.update({
-        "streak_only": summarise([e for e in streak(g10) if e["size"] < NEAR], side="streak_side"),
+        "streak_only": summarise([e for e in streak(g10) if e.size < NEAR], side="streak_side"),
         "streak": summarise(streak(g10), side="streak_side"),
         "streak_exotic": summarise(streak(exo), side="streak_side"),
-        "baseline": summarise([e for e in g10 if e["size"] < CALM]),
+        "baseline": summarise([e for e in g10 if e.size < CALM]),
     })
     for r in rows.values():
         r["verdict"] = verdict(r)
     return {
-        "from": min((e["week"] for e in g10), default=None),
+        "from": min((e.week for e in g10), default=None),
         "rows": rows,
-        "eras": [{"from": a, "to": b, **{k: summarise([e for e in v if a <= e["week"] < b])["win"]
+        "eras": [{"from": a, "to": b, **{k: summarise([e for e in v if a <= e.week < b])["win"]
                                          for k, v in rated.items()}} for a, b in ERAS],
-        "buckets": [dict(summarise([e for e in g10 if a <= e["size"] < b]), lo=a, hi=b)
+        "buckets": [dict(summarise([e for e in g10 if a <= e.size < b]), lo=a, hi=b)
                     for a, b in BUCKETS],
-        "old_rule": portfolio(g10, lambda e: e["run"] >= STREAK, "streak_side"),
-        "new_rule": portfolio(g10, lambda e: e["rating"] in ("high", "medium"), "side"),
+        "old_rule": portfolio(g10, lambda e: e.run >= STREAK, "streak_side"),
+        "new_rule": portfolio(g10, lambda e: e.rating in ("high", "medium"), "side"),
     }
 
 

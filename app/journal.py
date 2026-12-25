@@ -7,12 +7,11 @@ import uuid
 import market
 import paths
 
-_lock = threading.Lock()
-FIELDS = ("symbol", "name", "side", "entry", "stop", "target", "lots", "note")
+lock = threading.Lock()
 
 
 def load():
-    return paths.read_json(paths.JOURNAL_PATH, [])
+    return paths.read_json(paths.JOURNAL_PATH, [], keep=True)
 
 
 def add(p):
@@ -27,7 +26,7 @@ def add(p):
            "lots": float(p.get("lots") or 0), "note": str(p.get("note") or "")[:300],
            "why": str(p.get("why") or "")[:20],
            "status": "open", "closed": None, "exit": None, "r": None}
-    with _lock:
+    with lock:
         rows = load()
         rows.insert(0, row)
         paths.write_json(paths.JOURNAL_PATH, rows)
@@ -43,7 +42,7 @@ def _close(row, status, when, price):
 def close(id_, price):
     if price <= 0:
         raise ValueError("bad price")
-    with _lock:
+    with lock:
         rows = load()
         for r in rows:
             if r["id"] == id_ and r["status"] == "open":
@@ -52,7 +51,7 @@ def close(id_, price):
 
 
 def delete(id_):
-    with _lock:
+    with lock:
         paths.write_json(paths.JOURNAL_PATH, [r for r in load() if r["id"] != id_])
 
 
@@ -75,9 +74,11 @@ def settle_all():
     for s in symbols:
         try:
             days[s] = market.daily_ranges(s)
-        except Exception:  # noqa: BLE001 - try again next scan
-            pass
-    with _lock:
+        except Exception as e:  # noqa: BLE001 - try again next scan
+            paths.log(f"journal {s}: {e!r}")
+    if not days:
+        return
+    with lock:
         rows = load()
         for r in rows:
             if r["status"] == "open" and r["symbol"] in days:

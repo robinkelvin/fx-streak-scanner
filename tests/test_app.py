@@ -1,10 +1,10 @@
-"""python3 -m unittest discover tests      (no network, no dependencies)"""
-import datetime as dt, http.client, json, os, random, sys, tempfile, threading, unittest
+"""The rules: dates, prices, ratings, the trade journal and what the window asks the server.
 
-TMP = tempfile.mkdtemp()
-os.environ["FXS_DATA_DIR"] = TMP
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "app"))
-import chart, engine, journal, market, paths, scanner, server  # noqa: E402
+    python3 -m unittest discover tests          (no internet, nothing to install)"""
+import datetime as dt, json, random, unittest
+
+from common import call
+import chart, drawings, engine, journal, market, paths, scanner
 
 UTC = dt.timezone.utc
 
@@ -168,8 +168,8 @@ class Engine(unittest.TestCase):
 
     def test_random_prices_show_no_edge(self):
         evs = [e for s in range(12) for b in [walk(900, s)] for e in engine.events("cross", b, engine.features(b))]
-        self.assertNotEqual(engine.summarise([e for e in evs if e["size"] >= 2])["n"], 0)
-        self.assertEqual(engine.verdict(engine.summarise([e for e in evs if e["size"] >= 2])), "none")
+        self.assertNotEqual(engine.summarise([e for e in evs if e.size >= 2])["n"], 0)
+        self.assertEqual(engine.verdict(engine.summarise([e for e in evs if e.size >= 2])), "none")
 
     def test_same_bet_twice_is_one_bet(self):
         r = {f"w{i}": random.Random(i).gauss(0, 1) for i in range(60)}
@@ -196,50 +196,42 @@ class Journal(unittest.TestCase):
             journal.add(dict(symbol="EURUSD=X", name="EUR/USD", side=1, entry=1.1, stop=1.2, target=1.3))
 
 
-class Http(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.srv = server.Server(("127.0.0.1", 0), server.Handler)
-        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.srv.shutdown(), cls.srv.server_close()
-
-    def call(self, method, path, headers=None, body=None):
-        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_address[1], timeout=5)
-        c.request(method, path, body and json.dumps(body), headers or {})
-        r = c.getresponse()
-        return r.status, r.read()
-
-    def test_outsiders_are_refused(self):
-        self.assertEqual(self.call("GET", "/", {"Host": "evil.com"})[0], 403)
-        self.assertEqual(self.call("GET", "/", {"Sec-Fetch-Site": "cross-site"})[0], 403)
-        for p in ("/api/scan", "/api/journal", "/api/settings", "/api/update-apply"):
-            self.assertEqual(self.call("POST", p, body={})[0], 403)
-
-    def test_only_ui_files_are_served(self):
-        self.assertEqual(self.call("GET", "/")[0], 200)
-        for p in ("/../server.py", "/%2e%2e/server.py", "/ui/../config.default.json", "/config.default.json"):
-            self.assertEqual(self.call("GET", p)[0], 404)
+class Api(unittest.TestCase):
+    def ask(self, *args):
+        code, _, body = call(*args)
+        self.assertEqual(code, 200, body)
+        return json.loads(body)
 
     def test_bars_only_for_known_pairs_and_frames(self):
         for q, want in (("symbol=EURUSD%3DX&frame=W", 200), ("symbol=EURUSD%3DX&frame=1m", 404), ("symbol=EURUSD%3DX", 404),
                         ("symbol=..%2F..%2Fsettings&frame=W", 404), ("symbol=AAPL&frame=W&live=1", 404), ("", 404)):
-            self.assertEqual(self.call("GET", "/api/bars?" + q)[0], want, q)
+            self.assertEqual(call("GET", "/api/bars?" + q)[0], want, q)
 
-    def test_journal_round_trip_and_settings(self):
-        ok = {"X-FXS-Local": "1"}
+    def test_journal_round_trip(self):
         plan = dict(action="add", symbol="EURUSD=X", name="EUR/USD", side=1, entry=1.1, stop=1.09, target=1.12, lots=.1)
-        code, body = self.call("POST", "/api/journal", ok, plan)
-        row = json.loads(body)[0]
-        self.assertEqual(code, 200)
-        body = self.call("POST", "/api/journal", ok, {"action": "close", "id": row["id"], "price": 1.115})[1]
-        self.assertEqual(json.loads(body)[0]["r"], 1.5)
-        self.assertEqual(json.loads(self.call("POST", "/api/journal", ok, {"action": "delete", "id": row["id"]})[1]), [])
-        self.assertEqual(self.call("POST", "/api/journal", ok, dict(plan, stop=2))[0], 400)
-        s = json.loads(self.call("POST", "/api/settings", ok, {"lang": "zh", "risk": 0.5, "balance": -5})[1])
-        self.assertEqual((s["lang"], s["risk"], s["balance"]), ("zh", 0.5, 10000))
+        row = self.ask("POST", "/api/journal", plan)[0]
+        self.assertEqual(self.ask("POST", "/api/journal", {"action": "close", "id": row["id"], "price": 1.115})[0]["r"], 1.5)
+        self.assertEqual(self.ask("POST", "/api/journal", {"action": "delete", "id": row["id"]}), [])
+        for wrong in (dict(stop=2), dict(entry="nan"), dict(target="inf"), dict(side=0), dict(stop=-1), dict(entry=None)):
+            self.assertEqual(call("POST", "/api/journal", {**plan, **wrong})[0], 400, wrong)
+        self.assertEqual(call("POST", "/api/journal", dict(plan, symbol="AAPL"))[0], 404)
+        self.assertEqual(self.ask("GET", "/api/journal"), [])
+
+    def test_settings_take_over_only_what_makes_sense(self):
+        s = self.ask("POST", "/api/settings", {"lang": "zh", "risk": .5, "balance": -5, "currency": "<b>", "magnet": 0, "other": 1})
+        self.assertEqual(s, {"lang": "zh", "risk": .5, "balance": 10000, "currency": "USD", "magnet": True})
+        self.assertEqual(self.ask("GET", "/api/settings"), s)
+
+    def test_drawings_are_kept_per_pair(self):
+        fib = {"kind": "fib", "at": [[1700000000, 1.2], [1710000000, 1.1]]}
+        for symbol in ("EURUSD=X", "GBPJPY=X"):
+            self.ask("POST", "/api/drawings", {"symbol": symbol, "items": [fib, {"kind": "level", "at": [[1700000000, 1.15]]}]})
+        self.ask("POST", "/api/drawings", {"symbol": "GBPJPY=X", "items": []})
+        self.assertEqual({k: [d["kind"] for d in v] for k, v in self.ask("GET", "/api/drawings").items()}, {"EURUSD=X": ["fib", "level"]})
+        for items in ([{"kind": "circle", "at": fib["at"]}], [{"kind": "fib", "at": fib["at"][:1]}], [{"kind": "level", "at": [[0, -1]]}],
+                      [{"kind": "level", "at": [["now", 1]]}], [fib] * (drawings.MOST + 1), "fib", None, 5):
+            self.assertEqual(call("POST", "/api/drawings", {"symbol": "EURUSD=X", "items": items})[0], 400, items)
+        self.assertEqual(len(drawings.load()["EURUSD=X"]), 2)
 
 
 if __name__ == "__main__":

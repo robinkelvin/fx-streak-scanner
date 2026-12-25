@@ -1,14 +1,24 @@
 "use strict";
 const $ = s => document.querySelector(s), main = $("#main");
 const h = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const get = u => fetch(u).then(r => r.json());
-const post = (u, b = {}) => fetch(u, { method: "POST", headers: { "X-FXS-Local": "1", "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(async r => { const j = await r.json(); if (!r.ok) throw Error(j.error); return j; });
+const KEY = { "X-FXS-Key": new URLSearchParams(location.search).get("key") || "" };      // proves that we are the app's own window
+const answer = async r => { const j = await r.json(); if (!r.ok) throw Error(j.error); return j; };
+const get = u => fetch(u, { headers: KEY }).then(answer);
+const post = (u, b = {}) => fetch(u, { method: "POST", headers: { ...KEY, "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(answer);
+
+/* Errors go to app.log, so that a blank window can be explained. */
+let told = 0;
+const tell = text => { if (told++ < 20) post("/api/log", { text }).catch(() => {}); };
+addEventListener("error", e => tell(`error: ${e.message} (${String(e.filename).split("/").pop()}:${e.lineno})`));
+addEventListener("unhandledrejection", e => tell(`error: ${e.reason}`));
+addEventListener("securitypolicyviolation", e => tell(`error: blocked ${e.violatedDirective} ${e.blockedURI}`));
 
 let S = null, J = [], cfg = {}, st = {}, upd = null, stamp = -1;
 let view = "week", sel = null, q = "", grp = "all", sort = ["chance", 1], asking = null;
 const drafts = {};               // unsaved plans, per pair; own = the user changed a level
 const FRAMES = { W: "1W", D: "1D", "4H": "240" };      // ours -> TradingView's
 let frame = "W", bars = {}, shown = "", graph = null, host = null;
+const sheets = {}, sheet = s => sheets[s] ||= { items: [], past: [] };      // drawings, per pair
 
 /* ---------- formatting ---------- */
 const dp = p => p.price >= 1000 ? 2 : p.pip === .01 ? 3 : p.price >= 20 ? 3 : 5;
@@ -23,6 +33,7 @@ const turn = p => `<span class="turn">${p.side > 0 ? "↑" : "↓"} ${t(p.side >
 const by = l => S.pairs.filter(p => p.list === l), cur = () => S.pairs.find(p => p.symbol === sel);
 
 /* ---------- shell ---------- */
+const problem = () => h(STR["err_" + st.error] ? t("err_" + st.error) : st.error);
 function shell() {
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
   const open = J.filter(r => r.status === "open").length;
@@ -30,13 +41,13 @@ function shell() {
   $("#tabs").innerHTML = Object.keys(n).map(k => `<button data-v="${k}" ${view === k ? 'aria-current="page"' : ""}><span>${t(k)}</span><span class="num">${n[k]}</span></button>`).join("");
   $("#scan").textContent = t("refresh"); $("#scan").disabled = !!st.scanning;
   $("#lang").textContent = LANG === "zh" ? "English" : "中文";
-  $("#status").textContent = st.scanning ? t("scanning", { a: st.done, b: st.total || "…" }) : st.error && S ? t("scanFail") : S ? t("updated", { a: when(S.generated, { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) + (S.errors.length ? dot() + t("missing", { a: S.errors.length }) : "") : "";
+  $("#status").textContent = st.scanning ? t("scanning", { a: st.done, b: st.total || "…" }) : st.error && S ? STR["err_" + st.error] ? problem() : t("scanFail") : S ? t("updated", { a: when(S.generated, { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) + (S.errors.length ? dot() + t("missing", { a: S.errors.length }) : "") : "";
   $("#ver").innerHTML = !upd ? "" : upd.update_available ? `<button class="link" id="upd">${t("update", { a: h(upd.latest) })}</button>` : "v" + h(upd.current);
 }
 function render() {
   main.className = S && view === "week" ? "weekly" : "";
   shell();
-  if (!S) { main.innerHTML = `<header><h1>${t("first")}</h1><p class="soft">${st.error && !st.scanning ? h(st.error) : t("firstSub")}</p></header><progress max="${st.total || 1}" value="${st.done || 0}"></progress>`; return; }
+  if (!S) { main.innerHTML = `<header><h1>${t("first")}</h1><p class="soft">${st.error && !st.scanning ? problem() : t("firstSub")}</p></header><progress max="${st.total || 1}" value="${st.done || 0}"></progress>`; return; }
   ({ week: weekView, pairs: pairsView, journal: journalView, evidence: evidenceView })[view]();
 }
 
@@ -84,7 +95,8 @@ function detail() {
   ${rated(p) ? `<b class="tag ${p.list}">${t("c_" + p.list)}</b><span class="soft">${t(p.side > 0 ? "turnUp" : "turnDown")}</span>` : `<span class="soft">${t("c_none")}</span>`}
   <span class="acts"><span class="seg" role="group" aria-label="${t("frame")}">${Object.keys(FRAMES).map(f => `<button data-f="${f}" aria-pressed="${f === frame}">${t("f_" + f)}</button>`).join("")}</span><button class="btn icon" id="fit" title="${t("fit")}" aria-label="${t("fit")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5V5h2.5"/></svg></button><a class="btn" id="tv" target="_blank" rel="noopener" title="${t("tv")}">TradingView ↗</a><button class="btn icon" id="big" title="${t("big")}" aria-label="${t("big")}" aria-pressed="${document.body.classList.contains("big")}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 2.5h3.5V6M6 13.5H2.5V10M13.5 2.5 9.3 6.7M2.5 13.5l4.2-4.2"/></svg></button></span>
   ${p.late ? `<p class="warn">${t("late")}</p>` : ""}${p.noisy ? `<p class="warn">${t("noisy")}</p>` : ""}</div>
-  <div class="plot" id="plot"><div class="leg num" id="leg"></div><p class="msg soft" id="msg"></p><div class="menu" id="menu" role="menu" hidden></div></div>
+  <div class="plot"><div class="pens" role="group" aria-label="${t("pens")}">${Object.entries(PENS).map(([k, icon]) => `<button data-pen="${k}" title="${penName(k)}" aria-label="${penName(k)}"><svg viewBox="0 0 16 16" aria-hidden="true">${icon}</svg></button>`).join("")}</div>
+  <div class="pane" id="plot"><div class="leg num" id="leg"></div><p class="msg soft" id="msg"></p><div class="menu" id="menu" role="menu" hidden></div><p class="toast" id="toast" role="status" hidden></p></div></div>
   <div class="dock"><section><div class="row"><h2>${t("plan")}</h2><div class="seg"><button data-side="1" aria-pressed="${d.side > 0}">${t("buy")}</button><button data-side="-1" aria-pressed="${d.side < 0}">${t("sell")}</button></div></div>
   ${["target", "entry", "stop"].map(level).join("")}<p class="soft">${t("hint")} <button class="link" id="reset">${t("reset")}</button></p></section>
   <section><div class="form"><label>${t("balance")}<input id="f-balance" inputmode="decimal" value="${cfg.balance}"></label><label>${t("ccy")}<select id="f-currency">${["USD", "EUR", "GBP", "AUD", "NZD", "CAD", "CHF", "JPY", "SGD", "HKD", "CNY"].map(c => `<option ${c === cfg.currency ? "selected" : ""}>${c}</option>`).join("")}</select></label><label>${t("risk")}<input id="f-risk" inputmode="decimal" value="${cfg.risk}"></label></div>
@@ -93,9 +105,40 @@ function detail() {
   if (!host) host = Object.assign(document.createElement("div"), { className: "canvas" });
   host.setAttribute("role", "img"); host.setAttribute("aria-label", t("chartOf", { a: p.name }));
   $("#plot").prepend(host);
-  graph ||= priceChart(host, { hover: legend, drag: dragTo, menu: openMenu });
-  candles(); open();
+  graph ||= priceChart(host, { hover: legend, drag: dragTo, menu: openMenu, corner, drawn, pen: penState });
+  graph.ink.magnet = cfg.magnet; candles(); penState(); open();
 }
+
+/* ---------- drawing tools ---------- */
+const PENS = {
+  move: '<path d="M4 2.3v10.4l2.8-2.6 1.7 3.7 1.8-.8-1.7-3.6h3.8z"/>',
+  line: '<path d="M4.7 11.3l6.6-6.6"/><circle cx="3.6" cy="12.4" r="1.5"/><circle cx="12.4" cy="3.6" r="1.5"/>',
+  ray: '<path d="M4.3 11.7l2.6-2.6M9.1 6.9l5-5"/><circle cx="3.2" cy="12.8" r="1.5"/><circle cx="8" cy="8" r="1.5"/>',
+  level: '<path d="M1.5 8h4.9M9.6 8h4.9"/><circle cx="8" cy="8" r="1.5"/>',
+  zone: '<path d="M4.9 4H13v6.6M11.1 12H3V5.5"/><circle cx="3" cy="4" r="1.5"/><circle cx="13" cy="12" r="1.5"/>',
+  fib: '<path d="M4.6 2.8h9.9M1.5 6.3h13M1.5 9.7h13M1.5 13.2h9.9"/><circle cx="3" cy="2.8" r="1.5"/><circle cx="13" cy="13.2" r="1.5"/>',
+  ruler: '<path d="M10.6 1.9l3.5 3.5-8.7 8.7-3.5-3.5zM8.4 4.1l1.5 1.5M6.2 6.3l1.5 1.5M4 8.5L5.5 10"/>',
+  magnet: '<path d="M3 2.5v5.5a5 5 0 0 0 10 0V2.5h-3v5.5a2 2 0 0 1-4 0V2.5zM3 5.3h3M10 5.3h3"/>',
+  trash: '<path d="M2.8 4.3h10.4M6.3 4.3V2.7h3.4v1.6M4.1 4.3l.7 9h6.400l.7-9M6.8 6.8v4M9.2 6.8v4"/>',
+};
+const penName = k => t("pen_" + k) + ({ line: "T", level: "H", fib: "F" }[k] ? ` (${/Mac/.test(navigator.platform) ? "⌥" : "Alt+"}${{ line: "T", level: "H", fib: "F" }[k]})` : "");
+const penState = () => document.querySelectorAll("[data-pen]").forEach(b => { const k = b.dataset.pen; if (k !== "trash") b.setAttribute("aria-pressed", k === "magnet" ? graph.ink.magnet : k === (graph.ink.pen || "move")); });
+function penClick(k) {
+  if (k === "trash") graph.ink.erase();
+  else if (k === "magnet") { cfg.magnet = graph.ink.magnet = !graph.ink.magnet; saveCfg(); penState(); }
+  else graph.ink.use(k === "move" || k === graph.ink.pen ? null : k);
+}
+let saving = Promise.resolve(), toastTimer;
+const save = (u, b) => { saving = saving.then(() => post(u, b)).catch(() => toast("notSaved")); };      // one after the other, so an older state never arrives last
+const saveCfg = () => save("/api/settings", cfg);
+function drawn(gone) { toast(gone && "erased", true); save("/api/drawings", { symbol: sel, items: graph.ink.sheet.items }); }
+function toast(k, undo) {
+  const m = $("#toast"); clearTimeout(toastTimer); if (!m) return;
+  m.hidden = !k; m.innerHTML = k ? t(k) + (undo ? ` <button class="link" id="undo">${t("undo")}</button>` : "") : "";
+  toastTimer = setTimeout(() => { m.hidden = true; }, 6000);
+}
+const corner = () => { const l = $("#leg"); return l ? [l.offsetLeft + l.offsetWidth, l.offsetTop + l.offsetHeight] : [0, 0]; };
+
 /* What the inputs say, turned into lots, money and lines on the chart. */
 function sized() {
   const p = cur(), d = drafts[sel], z = size(p, d), n = v => Math.round(v).toLocaleString("en-US"), ok = z.bad !== "badPlan", cash = ok && !z.bad;
@@ -109,7 +152,7 @@ function sized() {
 function legend(b) {
   const rows = bars[sel + frame]?.bars, leg = $("#leg"); if (!rows?.length || !leg) return;
   const p = cur(), r = b || rows.at(-1), i = b ? rows.indexOf(b) : rows.length - 1, was = rows[i - 1]?.[4] ?? r[1], ch = r[4] - was, tone = ch < 0 ? "dn" : "up";
-  leg.innerHTML = `<div>${b ? `<span>${dateText(chartTime(b[0]))}</span>` : ""}${["o", "hi", "lo", "c"].map((k, j) => `<span>${t(k)} <b class="${tone}">${px(p, r[j + 1])}</b></span>`).join("")}<b class="${tone}">${sgn(ch / was * 100)}%</b></div><div><span><i></i>${t("avg")} ${px(p, r[5])}</span><span><i class="area"></i>${t("band")}</span></div>`;
+  leg.innerHTML = `<div>${["o", "hi", "lo", "c"].map((k, j) => `<span>${t(k)} <b class="${tone}">${px(p, r[j + 1])}</b></span>`).join("")}<b class="${tone}">${sgn(ch / was * 100)}%</b></div><div><span><i></i>${t("avg")} ${px(p, r[5])}</span><span><i class="area"></i>${t("band")}</span></div>`;
 }
 /* Draws whatever has been fetched so far. The zoom is only reset for a new pair or timeframe.
    fresh: also overwrite the box being typed in. */
@@ -120,9 +163,11 @@ function candles(fresh) {
   $("#now").textContent = px(p, p.price);
   $("#tv").href = `https://www.tradingview.com/chart/?symbol=${sel.replace("=X", "")}&interval=${FRAMES[frame]}`;
   say(rows && !rows.length ? "noBars" : "");
+  graph.ink.sheet = sheet(sel);
   if (rows) {
     graph.bars(rows, dp(p), p.pip, frame !== "W");
     graph.levels([[data.resistance, "res"], [data.support, "sup"]].filter(x => x[0]).map(([v, k]) => ({ v, name: t(k) })));
+    if (!shown) tell(`ready after ${Math.round(performance.now())} ms`);
     if (shown !== key) { shown = key; graph.fit(); }
   }
   sized(); legend();
@@ -149,9 +194,9 @@ function dragTo(k, v) {
   if (k === "entry") return put(k, Math.min(Math.max(v, lo + gap), hi - gap));
   put(k, (k === "stop") === (d.side > 0) ? Math.min(v, e - gap) : Math.max(v, e + gap));      // a stop cannot cross the entry
 }
-function openMenu(v, x, y) {
+function openMenu(v, x, y, { fib, drawing }) {
   const p = cur(), d = drafts[sel], k = d.side * (v - d.entry) > 0 ? "target" : "stop", m = $("#menu");
-  m.innerHTML = [k, "entry"].map(k => `<button role="menuitem" data-set="${k}" data-at="${v}">${t("setTo", { a: t(k).toLowerCase(), b: px(p, v) })}</button>`).join("");
+  m.innerHTML = [k, "entry"].map(k => `<button role="menuitem" data-set="${k}" data-at="${v}">${t("setTo", { a: t(k).toLowerCase(), b: px(p, v) + (fib == null ? "" : ` (Fib ${fib})`) })}</button>`).join("") + (drawing ? `<button role="menuitem" data-pen="trash">${t("delOne")}</button>` : "");
   m.hidden = false; m.style.left = Math.min(x, host.clientWidth - m.offsetWidth - 4) + "px"; m.style.top = Math.min(y, host.clientHeight - m.offsetHeight - 4) + "px";
   m.firstChild.focus();
 }
@@ -204,8 +249,6 @@ function drawCurve() {
 
 /* ---------- events ---------- */
 const go = v => { view = v; asking = null; document.body.classList.remove("big"); render(); scrollTo(0, 0); };
-let saveTimer;
-const saveCfg = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => post("/api/settings", cfg).catch(() => {}), 400); };
 document.addEventListener("click", async e => {
   const b = e.target.closest("button,tr[data-s]"); if (!b) return; const d = b.dataset;
   if (d.v) go(d.v);
@@ -214,6 +257,8 @@ document.addEventListener("click", async e => {
   else if (d.side) { drafts[sel] = { ...defaults(cur(), +d.side), note: drafts[sel].note }; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); candles(true); }
   else if (d.f) { frame = d.f; b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); candles(); open(); }
   else if (d.set) { $("#menu").hidden = true; setAt(d.set, +d.at); }
+  else if (d.pen) { $("#menu").hidden = true; penClick(d.pen); }
+  else if (b.id === "undo") graph.ink.undo();
   else if (b.id === "fit") graph.fit();
   else if (b.id === "big") full(!document.body.classList.contains("big"));
   else if (d.g) { grp = d.g; pairsView(); }
@@ -230,7 +275,7 @@ document.addEventListener("click", async e => {
   }
   else if (b.id === "scan") { await post("/api/scan"); st.scanning = true; shell(); tick(); }
   else if (b.id === "lang") { LANG = cfg.lang = LANG === "zh" ? "en" : "zh"; saveCfg(); render(); }
-  else if (b.id === "upd") { b.textContent = t("updating"); const r = await post("/api/update-apply").catch(() => ({})); if (!r.launched) b.textContent = t("updFail"); }
+  else if (b.id === "upd") { b.textContent = t("updating"); const r = await post("/api/update-apply").catch(() => ({})); if (!r.ok) b.textContent = t("updFail"); }
 });
 document.addEventListener("input", e => {
   const k = e.target.id;
@@ -245,9 +290,11 @@ document.addEventListener("pointerdown", e => { const m = $("#menu"); if (m && !
 document.addEventListener("keydown", e => {
   const arrow = { ArrowUp: 1, ArrowDown: -1 }[e.key], k = /^f-(entry|stop|target)$/.exec(e.target.id)?.[1];
   if (arrow && k && +e.target.value > 0) { e.preventDefault(); return put(k, +e.target.value + arrow * cur().pip * (e.shiftKey ? 10 : 1)); }
-  if (e.key === "Escape" && view === "week" && S) { if (!$("#menu").hidden) $("#menu").hidden = true; else full(false); return; }
+  if (e.key === "Escape" && view === "week" && S) { if (!$("#menu").hidden) $("#menu").hidden = true; else if (!graph.ink.key(e)) full(false); return; }
   if (arrow && $("#menu")?.contains(e.target)) { e.preventDefault(); (arrow < 0 ? e.target.nextSibling : e.target.previousSibling)?.focus(); return; }
-  if (/INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || !S) return;
+  if (/INPUT|SELECT/.test(e.target.tagName) || !S) return;
+  if (view === "week" && graph.ink.key(e)) return e.preventDefault();
+  if (e.metaKey || e.ctrlKey) return;
   if (e.key === "/") { e.preventDefault(); go("pairs"); $("#q").focus(); }
   if (view === "week" && arrow) { const l = listed(), i = l.findIndex(p => p.symbol === sel), n = l[i - arrow]; if (n) { e.preventDefault(); pick(n.symbol); document.querySelector(`.pair[data-p="${n.symbol}"]`)?.focus(); } }
 });
@@ -273,7 +320,11 @@ async function tick() {
   timer = setTimeout(tick, st.scanning || !S ? 1000 : 20000);
 }
 setInterval(() => { if (S && view === "week" && !document.hidden) load(true); }, 60000);
-(async () => {
-  cfg = await get("/api/settings"); LANG = cfg.lang; await tick();
+(async function start() {
+  try {
+    cfg = await get("/api/settings"); LANG = cfg.lang;
+    for (const [s, items] of Object.entries(await get("/api/drawings"))) sheet(s).items = items;
+  } catch { return setTimeout(start, 1000); }
+  await tick();
   upd = await get("/api/update-check").catch(() => null); shell();
 })();

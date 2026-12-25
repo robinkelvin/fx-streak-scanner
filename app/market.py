@@ -12,11 +12,14 @@ No single Yahoo series can be trusted, so the pairs we rate are built from three
 docs/RESEARCH.md has the measurements. Exotics use the weekly series as it comes.
 """
 
+import base64
 import datetime as dt
 import functools
 import gzip
+import http.client
 import json
 import os
+import socket
 import time
 import urllib.parse
 import urllib.request
@@ -26,7 +29,9 @@ import netssl
 import paths
 
 MAJOR_CCYS = {"USD", "EUR", "GBP", "JPY", "CHF", "AUD", "NZD", "CAD"}
-URL = "https://query1.finance.yahoo.com/v8/finance/chart/{sym}?interval={iv}&{span}"
+HOST = "query1.finance.yahoo.com"
+URL = "/v8/finance/chart/{sym}?interval={iv}&{span}"
+HEADERS = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"}
 # Yahoo starts its weeks on the weekday of period1, so this MUST be a Monday
 # (3 Jan 2000). A Saturday start silently cuts every Friday off the candles.
 FULL_HISTORY = "period1=946857600&period2={now}"
@@ -65,6 +70,7 @@ def is_open(now):
     return broker(now.timestamp()).weekday() < 5
 
 
+@functools.lru_cache(20_000)                     # all pairs share the same two years of hours
 def broker(ts):
     """New York + 7 hours. The day turns over at the 17:00 New York close, as it does
     on TradingView and on most MT5 servers, so our candles match theirs."""
@@ -90,17 +96,69 @@ def pip_size(symbol, price):
 
 # ---------------------------------------------------------------- fetch
 
+_idle = []                                                     # open connections: (connection, last used)
+_quiet_until = 0                                               # after "too many requests"
+
+
+class Limited(Exception):
+    """Yahoo wants fewer requests from this address."""
+
+
+def _connect():
+    proxy = urllib.request.getproxies().get("https")           # the system's own setting
+    p = urllib.parse.urlsplit(proxy if "//" in proxy else "//" + proxy) if proxy and not urllib.request.proxy_bypass(HOST) else None
+    conn = http.client.HTTPSConnection(p.hostname if p else HOST, (p.port or 80) if p else 443,
+                                       timeout=6, context=netssl.make_context())
+    if p:
+        login = f"{urllib.parse.unquote(p.username)}:{urllib.parse.unquote(p.password or '')}" if p.username else ""
+        conn.set_tunnel(HOST, 443, {"Proxy-Authorization": "Basic " + base64.b64encode(login.encode()).decode()} if login else {})
+    conn.connect()
+    conn.sock.settimeout(20)
+    return conn
+
+
+def _get(path):
+    """One request. Connections are kept open for the next one, which halves the time it takes."""
+    global _quiet_until
+    if time.monotonic() < _quiet_until:
+        raise Limited("Yahoo Finance is limiting requests")
+    while True:
+        try:
+            conn, used = _idle.pop()
+        except IndexError:
+            conn = None
+        if conn and abs(time.time() - used) > 30:              # it may be dead without telling
+            conn.close()
+            continue
+        reused = conn is not None
+        conn = conn or _connect()
+        try:
+            conn.request("GET", path, headers=HEADERS)
+            r = conn.getresponse()
+            body = r.read()
+        except (http.client.HTTPException, OSError):
+            conn.close()
+            if reused:                                         # Yahoo had hung up: that is normal
+                continue
+            raise
+        if r.status != 200:
+            conn.close()
+            if r.status == 429:
+                _quiet_until = time.monotonic() + 600
+                raise Limited("Yahoo Finance is limiting requests")
+            raise RuntimeError(f"Yahoo Finance answered {r.status} {r.reason}")
+        _idle.append((conn, time.time()))
+        return gzip.decompress(body) if r.headers.get("Content-Encoding") == "gzip" else body
+
+
 def _fetch(symbol, interval, span):
-    url = URL.format(sym=urllib.parse.quote(symbol), iv=interval, span=span)
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"})
+    path = URL.format(sym=urllib.parse.quote(symbol), iv=interval, span=span)
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(req, timeout=20, context=netssl.make_context()) as r:
-                body = r.read()
-                if r.headers.get("Content-Encoding") == "gzip":
-                    body = gzip.decompress(body)
-                return json.loads(body)["chart"]["result"][0]
-        except Exception:  # noqa: BLE001 - network, rate limit or malformed reply
+            return json.loads(_get(path))["chart"]["result"][0]
+        except (Limited, socket.gaierror):                     # trying again at once cannot help
+            raise
+        except Exception:  # noqa: BLE001 - a hiccup of the network or of Yahoo
             if attempt == 2:
                 raise
             time.sleep(1.5 * (attempt + 1))
@@ -130,6 +188,8 @@ def to_weekly(result):
     """Group rows by calendar week. The week in progress arrives as two rows (Monday's
     bar and a live tick), which this merges into one."""
     weeks, rows = {}, list(_rows(result))
+    if not rows:
+        raise ValueError("no weekly prices")
     if sum(_day(r[0]).weekday() == 0 for r in rows) < 0.9 * (len(rows) - 1):
         raise ValueError("weekly bars do not start on Monday")
     for ts, o, h, l, c in rows:
@@ -279,7 +339,7 @@ def _path(folder, symbol):
 
 def _load(folder, symbol):
     c = paths.read_json(_path(folder, symbol), None)
-    return c if c and c.get("v") == CACHE else None
+    return c if isinstance(c, dict) and c.get("v") == CACHE and c.get("bars") else None
 
 
 def cached_weekly(symbol):
@@ -295,9 +355,10 @@ def intraday(symbol, now=None, max_age=0):
     missing, and nothing at all if the cache is younger than max_age seconds."""
     now = (now or dt.datetime.now(UTC)).timestamp()
     old = _load(paths.INTRADAY_DIR, symbol)
-    if old and now - old["at"] < max_age:
+    age = abs(now - old["at"]) if old else 1e9          # abs: from the future, if the computer's clock was wrong
+    if age < max_age:
         return old["bars"]
-    gap = now - old["at"] if old and now - old["full_at"] < REFRESH_FULL_AFTER else 1e9
+    gap = age if old and abs(now - old["full_at"]) < REFRESH_FULL_AFTER else 1e9
     span = "range=5d" if gap < 3 * 86400 else "range=1mo" if gap < 25 * 86400 else TWO_YEARS
     full = span == TWO_YEARS
     rows, skew = to_hours(_fetch(symbol, "60m", span), None if full else old["skew"])
@@ -312,10 +373,10 @@ def intraday(symbol, now=None, max_age=0):
 
 def weekly(symbol, now=None):
     """All weekly bars for a pair (the last may still be forming).
-    Returns (bars, repaired_weeks, stale): stale means Yahoo failed and this is cache."""
+    Returns (bars, repaired_weeks, stale): stale is the error if Yahoo failed and this is cache."""
     now = now or dt.datetime.now(UTC)
-    old, stale = _load(paths.CACHE_DIR, symbol), False
-    full = not old or now.timestamp() - old["full_at"] > REFRESH_FULL_AFTER \
+    old, stale = _load(paths.CACHE_DIR, symbol), None
+    full = not old or abs(now.timestamp() - old["full_at"]) > REFRESH_FULL_AFTER \
         or old["bars"][-1]["week"] < (now - dt.timedelta(days=21)).date().isoformat()
     span = FULL_HISTORY.format(now=int(now.timestamp())) if full else "range=3mo"
     try:
@@ -328,10 +389,10 @@ def weekly(symbol, now=None):
             bars = [keep[k] for k in sorted(keep)]
         paths.write_json(_path(paths.CACHE_DIR, symbol),
                          {"v": CACHE, "full_at": now.timestamp() if full else old["full_at"], "bars": bars})
-    except Exception:  # noqa: BLE001 - fall back to what we already have
+    except Exception as e:  # noqa: BLE001 - fall back to what we already have
         if not old:
             raise
-        bars, stale = old["bars"], True
+        bars, stale = old["bars"], e
     bars, repaired = clean(bars)
     return bars, repaired, stale
 
