@@ -42,12 +42,9 @@ jobs:
 
       - name: Rules, security, bad days, speed
         run: python -m unittest discover -v tests
-      - name: The window, the chart and the drawing tools
-        if: ${{ !cancelled() }}                       # one failure must not hide the next one
-        run: python tests/window_test.py pictures
 
       - name: Build the app
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() }}                       # one failure must not hide the next one
         run: python -m PyInstaller --noconfirm --log-level WARN packaging/FXStreakScanner.spec
       - name: Make the installer
         if: ${{ !cancelled() && matrix.name == 'windows' }}
@@ -59,6 +56,9 @@ jobs:
       - name: Install and start what users will download
         if: ${{ !cancelled() }}
         run: python tests/app_test.py pictures
+      - name: The window, the chart and the drawing tools
+        if: ${{ !cancelled() }}
+        run: python tests/window_test.py pictures
       - name: Ask Windows Defender about the installer
         if: ${{ !cancelled() && matrix.name == 'windows' }}
         continue-on-error: true
