@@ -37,6 +37,7 @@ HEADERS = {"User-Agent": "Mozilla/5.0", "Accept-Encoding": "gzip"}
 FULL_HISTORY = "period1=946857600&period2={now}"
 TWO_YEARS = "range=730d"                 # all the hourly data Yahoo has
 REFRESH_FULL_AFTER = 30 * 86400
+PATIENCE = 8                             # seconds of silence before asking again; answers take under one
 CACHE = 3                                # raise it when cached bars change meaning
 UTC = dt.timezone.utc
 
@@ -113,7 +114,7 @@ def _connect():
         login = f"{urllib.parse.unquote(p.username)}:{urllib.parse.unquote(p.password or '')}" if p.username else ""
         conn.set_tunnel(HOST, 443, {"Proxy-Authorization": "Basic " + base64.b64encode(login.encode()).decode()} if login else {})
     conn.connect()
-    conn.sock.settimeout(20)
+    conn.sock.settimeout(PATIENCE)
     return conn
 
 
@@ -156,7 +157,7 @@ def _fetch(symbol, interval, span):
     for attempt in range(3):
         try:
             return json.loads(_get(path))["chart"]["result"][0]
-        except (Limited, socket.gaierror):                     # trying again at once cannot help
+        except (Limited, socket.gaierror, ConnectionRefusedError):      # trying again at once cannot help
             raise
         except Exception:  # noqa: BLE001 - a hiccup of the network or of Yahoo
             if attempt == 2:

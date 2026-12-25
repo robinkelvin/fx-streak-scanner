@@ -66,8 +66,10 @@ def run_scan():
         if state["scanning"]:
             return
         state.update(scanning=True, done=0, total=0, error=None)
+    start = time.monotonic()
     try:
-        scanner.scan(lambda done, total: state.update(done=done, total=total))
+        out = scanner.scan(lambda done, total: state.update(done=done, total=total))
+        paths.log(f"scanned {len(out['pairs'])} pairs in {time.monotonic() - start:.1f} s")
     except Exception as e:  # noqa: BLE001
         state["error"] = str(e)[:300]
         paths.log(f"scan failed: {e!r}")

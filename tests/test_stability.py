@@ -80,6 +80,13 @@ class Scan(unittest.TestCase):
             out = scanner.scan()
         self.assertEqual([p["name"] for p in out["pairs"] if p["late"]], ["EUR/USD"])
 
+    def test_an_answer_that_never_comes_is_asked_for_again(self):
+        self.yahoo.stuck, start = {"GBPJPY=X", "USDTRY=X"}, time.monotonic()
+        with fast(), mock.patch.object(market, "PATIENCE", .5):
+            out = scanner.scan()
+        self.assertEqual((len(out["pairs"]), out["errors"], self.yahoo.stuck), (8, [], set()))
+        self.assertLess(time.monotonic() - start, 3.5)
+
     def test_too_many_requests_means_silence(self):
         self.yahoo.mode = "limited"
         with self.assertRaisesRegex(RuntimeError, "^limited$"):
@@ -93,8 +100,9 @@ class Scan(unittest.TestCase):
 
     def test_no_internet_is_noticed_quickly(self):
         start = time.monotonic()
-        with mock.patch.object(market, "_connect", side_effect=socket.gaierror(8, "not known")), self.assertRaisesRegex(RuntimeError, "^offline$"):
-            scanner.scan()
+        for error in (socket.gaierror(8, "not known"), ConnectionRefusedError(61, "refused")):
+            with mock.patch.object(market, "_connect", side_effect=error), self.assertRaisesRegex(RuntimeError, "^offline$"):
+                scanner.scan()
         self.assertLess(time.monotonic() - start, 2)
 
     def test_a_wrong_clock_does_not_freeze_the_prices(self):

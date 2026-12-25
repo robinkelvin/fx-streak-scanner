@@ -180,10 +180,11 @@ async function load(live) {
   if (view === "week" && $("#plot")) candles();
 }
 async function open() {
-  const key = sel + frame, waiting = () => !bars[key] && key === sel + frame;
+  const key = sel + frame, here = () => key === sel + frame, waiting = () => !bars[key] && here();
   if (waiting()) await load();
   if (waiting()) { graph.clear(); say("loading"); }          // nothing cached: do not leave the last pair on screen
-  await load(true);
+  else await new Promise(done => setTimeout(done, 250));      // no live price for pairs that are only leafed past
+  if (here()) await load(true);
   if (waiting()) say("noBars");
 }
 const say = k => { const m = $("#msg"); if (m) m.textContent = k && t(k); };

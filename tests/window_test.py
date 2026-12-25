@@ -388,22 +388,26 @@ def use():
       document.querySelector('[data-f=W]').click(); })().catch(e => { window.round = String(e.stack); })""")
     end = time.time() + 60
     while js("return round") != 200 and time.time() < end:
-        time.sleep(.3)
-    time.sleep(1.5)
+        time.sleep(.05)
+    late = time.time()
+    while js("return shown !== sel + 'W'") and time.time() < late + 10:
+        time.sleep(.05)
+    late = time.time() - late
+    time.sleep(1)
     after = memory(os.getpid()), memory(*web()), js("return document.querySelectorAll('*').length")
-    check("200 quick changes of pair", js("return round") == 200 and js("return shown") == js("return sel") + "W" and after[0] - before[0] < 80 and after[2] < before[2] * 1.3,
-          f"app {before[0]} -> {after[0]} MB, web page {before[1]} -> {after[1]} MB, elements {before[2]} -> {after[2]}")
+    check("200 quick changes of pair", js("return round") == 200 and js("return shown === sel + 'W'") and late < 2 and after[0] - before[0] < 80 and after[2] < before[2] * 1.3,
+          f"last chart after {late:.1f} s, app {before[0]} -> {after[0]} MB, web page {before[1]} -> {after[1]} MB, elements {before[2]} -> {after[2]}")
 
     # The diary must be clean up to here. Then try to break the page's own rules.
     with open(paths.LOG_PATH, encoding="utf-8") as f:
         log = f.read()
     print("        " + "\n        ".join(log.splitlines()[:6]))
     check("no errors in the page or the window", "error" not in log and "window:" not in log, [x for x in log.splitlines() if "error" in x or "window:" in x][:5])
-    js("""window.tricks = {}; const s = document.createElement('script'); s.textContent = 'window.tricks.inline = 1'; document.body.append(s);
+    js("""window.tricks = {}; setTimeout(() => { const s = document.createElement('script'); s.textContent = 'window.tricks.inline = 1'; document.body.append(s);
       const d = document.createElement('div'); d.innerHTML = '<img src=x onerror="window.tricks.handler = 1">'; document.body.append(d);
       const e = document.createElement('script'); e.src = 'https://example.com/x.js'; e.onload = () => { tricks.outside = 1; }; document.body.append(e);
       fetch('https://example.com/').then(() => { tricks.request = 1; }, () => { tricks.refused = 1; });
-      const u = document.createElement('script'); u.textContent = ''; try { new Function('return 1')(); tricks.eval = 1; } catch { tricks.noEval = 1; }""")
+      const u = document.createElement('script'); u.textContent = ''; try { new Function('return 1')(); tricks.eval = 1; } catch { tricks.noEval = 1; } }, 0)""")      # later, because Windows lets run_js itself do anything
     time.sleep(1)
     check("foreign code cannot run and nothing can be sent out", js("return tricks") == {"refused": 1, "noEval": 1}, js("return tricks"))
     if WINDOWS:
@@ -436,6 +440,10 @@ def leave():
 
 
 if __name__ == "__main__":
+    if not WINDOWS:
+        import Quartz
+        if (Quartz.CGSessionCopyCurrentDictionary() or {}).get("CGSSessionScreenIsLocked") or Quartz.CGDisplayIsAsleep(Quartz.CGMainDisplayID()):
+            sys.exit("The screen is locked or asleep, and macOS draws nothing then. Unlock it and try again.")
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
     web()

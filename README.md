@@ -10,6 +10,7 @@ the weekly chart, based on how often similar setups turned back since 2001. Engl
 - **This week**: a numbered list, best reversal chance first, with the reasons for each rating.
 - **Chart**: weekly, daily and 4-hour candles that zoom and scroll like TradingView, with the 20-week
   average, support and resistance.
+- **Drawing tools**: Fibonacci retracement, trend line, ray, horizontal line, rectangle and ruler.
 - **Trade plan**: drag the entry, stop and target on the chart, or right-click a price. Lots, money at
   risk and reward to risk follow as you drag.
 - **TradingView button**: opens the same pair and timeframe on your own TradingView account.
@@ -56,6 +57,24 @@ opens the download page). Turn it off with `"auto_update": false` in your `confi
 
 ---
 
+## Drawing on the chart
+
+| Tool | How | Windows | Mac |
+|---|---|---|---|
+| Fibonacci retracement | Click where the move starts, then where it ends | `Alt+F` | `⌥F` |
+| Trend line, ray | Click two points, or drag | `Alt+T` (trend line) | `⌥T` |
+| Horizontal line | Click once | `Alt+H` | `⌥H` |
+| Rectangle, ruler | Click two corners, or drag | | |
+
+- Points stick to the open, high, low and close of a candle. The magnet button turns that off, and
+  holding `Ctrl` (`⌘` on a Mac) switches it for one point.
+- Right-click a Fibonacci level or a line to put the target, stop or entry on exactly that price.
+- Click a drawing to select it, drag it to move it, drag its round ends to change it. `Delete` removes
+  it, `Ctrl+Z` (`⌘Z`) takes back the last change, `Esc` puts the tool away.
+- Drawings are saved for each pair and show on the weekly, daily and 4-hour chart.
+
+---
+
 ## How it decides
 
 **Stretch** is the distance between the last weekly close and the 20-week average, measured in
@@ -90,7 +109,21 @@ Everything you'd want to tune lives in your per-user `config.json` (no code edit
 | `auto_update` | Check GitHub for a newer version on launch. Default **true**; set **false** to pin. |
 | `update_repo` | Which GitHub repo to update from. Default **robinkelvin/fx-streak-scanner**. |
 
-Restart the app after editing.
+Changes to `pairs` and `doji_body_pct` count from the next refresh, the others after a restart.
+
+---
+
+## Safety and privacy
+
+- The app talks to Yahoo Finance for prices and to GitHub for updates, nothing else. No account, no
+  tracking. Plans, drawings and settings stay in the per-user folder.
+- The window gets its data from a small server inside the app. It listens on this computer only and
+  answers nobody who does not have the key it makes up at each start.
+- An update is only opened if its size and SHA-256 checksum match what GitHub lists for the release.
+- Every push is tested on real Windows and macOS machines and read by GitHub's code scanner. The
+  packages that go into the app are pinned by checksum.
+
+If something goes wrong, `app.log` in the per-user folder says what.
 
 ---
 
@@ -100,9 +133,8 @@ The scan engine is pure Python 3 standard library — no dependencies — so you
 app in a browser without building anything:
 
 ```bash
-python3 app/server.py      # -> http://localhost:8777 in your browser
+python3 app/server.py      # prints the address to open in your browser
 python3 app/scanner.py     # one-shot report in the terminal, no server
-python3 -m unittest discover tests
 ```
 
 The **native window** needs `pywebview` (`pip install pywebview`):
@@ -112,26 +144,30 @@ pip install pywebview
 python3 app/desktop.py      # opens the app window
 ```
 
-### Build the installers
+### Tests
 
-PyInstaller freezes the app; the spec is cross-platform. Build on the matching OS:
+They use made-up prices and need no internet.
 
 ```bash
-pip install pyinstaller pywebview          # + pythonnet on Windows
-pyinstaller --noconfirm packaging/FXStreakScanner.spec
-#   Windows -> dist/FXStreakScanner/FXStreakScanner.exe   (wrap with windows/installer.iss via Inno Setup 6)
-#   macOS   -> dist/FX Streak Scanner.app
+python3 -m unittest discover tests     # rules, security, bad days, speed
+python3 tests/window_test.py           # opens the real window and uses it with mouse and keyboard
+python3 tests/app_test.py              # installs and starts the finished app from dist/
 ```
+
+### Build the installers
+
+PyInstaller freezes the app, Inno Setup makes the Windows installer. The exact steps are in
+[.github/workflows/build.yml](.github/workflows/build.yml), which runs all tests and builds both
+installers for every push. `packaging/lock.py` updates the list of packages and their checksums.
 
 ### Releases (CI)
 
-Push a version tag and GitHub Actions (`.github/workflows/release.yml`) builds the
-Windows installer `.exe` and the macOS `.app` zip on free runners and attaches them to a
-Release — no Windows box or Inno Setup needed on your end:
+Push a version tag. GitHub Actions tests and builds everything again, then publishes the Windows
+installer and the macOS zip as a release:
 
 ```bash
-echo -n 2.0.1 > app/version.txt     # bump first
-git tag v2.0.1 && git push origin v2.0.1
+echo -n 3.0.1 > app/version.txt     # and commit it
+git tag v3.0.1 && git push origin v3.0.1
 ```
 
 ---
@@ -150,19 +186,19 @@ fx-streak-scanner/
 │  ├─ engine.py         The model: indicators, evidence, currency strength. No I/O.
 │  ├─ scanner.py        Runs a scan and writes prices/scan.json. Runnable alone.
 │  ├─ journal.py        Saved plans and how they ended.
+│  ├─ drawings.py       Saved drawings.
 │  ├─ server.py         Local server (127.0.0.1 only) and background scans.
 │  ├─ ui/               The interface: plain HTML, CSS and JavaScript.
-│  ├─ selfupdate.py     Checks GitHub and launches the new installer (in-app update).
+│  ├─ selfupdate.py     Checks GitHub, verifies and launches the new installer (in-app update).
 │  ├─ paths.py          Resolves code vs. data (dev folder, or per-user app-data when frozen).
 │  ├─ config.default.json  Shipped defaults — copied to your config on first run only.
 │  └─ version.txt       App version (bump before each release).
-├─ tests/               ← Offline unit tests.
+├─ tests/               ← Rules, security, bad days, speed, the real window, the finished app.
 ├─ docs/RESEARCH.md     ← What was tested and what it showed.
-├─ packaging/           ← PyInstaller spec (freezes the native app).
+├─ packaging/           ← PyInstaller spec, and the packages with their checksums.
 ├─ windows/installer.iss← Inno Setup script (wraps the Windows build into the installer).
-├─ macos/               ← legacy .command launchers (run-from-source helpers).
-├─ .github/workflows/   ← CI that builds both installers on a version tag.
-└─ data/                ← dev-mode data dir (config, prices, journal); frozen app uses a per-user folder.
+├─ .github/workflows/   ← CI: tests, installers, code scan, releases.
+└─ data/                ← dev-mode data dir (config, prices, journal, drawings); frozen app uses a per-user folder.
 ```
 
 Charts use TradingView's open-source [Lightweight Charts](https://github.com/tradingview/lightweight-charts)

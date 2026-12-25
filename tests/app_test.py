@@ -193,6 +193,15 @@ def prepared(program):
     code, took, left = app.close()
     check("it closes at once and leaves nothing running", code == 0 and took < 4 and not left, f"code {code}, {took} s, {left} left")
     check("nothing went wrong meanwhile", "error" not in app.log() and "window:" not in app.log(), app.log().splitlines())
+    if WINDOWS:                     # macOS sees to this itself
+        first = App(program, DATA)
+        first.until(lambda: windows(first.run.pid) and "page ready" in first.log(), 60)
+        ask_to_close(first.run.pid)
+        time.sleep(.3)
+        second = App(program, DATA)
+        took = second.until(lambda: windows(second.run.pid) and "page ready" in second.log(), 30)
+        check("opening it again while it is still closing works", took and first.run.poll() == 0, f"after {took} s")
+        second.close()
 
 
 def offline(program):

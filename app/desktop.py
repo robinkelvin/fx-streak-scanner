@@ -28,16 +28,26 @@ def open_already():
     (macOS never starts an app twice.)"""
     import ctypes
     import hashlib
-    kernel, user = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.windll.user32
+    import time
+    from ctypes import wintypes
+    kernel, user = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.WinDLL("user32")
+    kernel.CreateMutexW.restype = user.FindWindowExW.restype = wintypes.HANDLE
     mine = hashlib.sha256(f"{paths.DATA_DIR}|{paths.version()}".encode()).hexdigest()[:16]
-    kernel.CreateMutexW(None, False, f"FXStreakScanner-{mine}")      # exists for as long as we run
-    if ctypes.get_last_error() != 183:                               # ERROR_ALREADY_EXISTS
-        return False
-    window = user.FindWindowW(None, TITLE)
-    if user.IsIconic(window):
-        user.ShowWindow(window, 9)                                   # SW_RESTORE
-    user.SetForegroundWindow(window)
-    return True
+    for _ in range(150):
+        mutex = wintypes.HANDLE(kernel.CreateMutexW(None, False, f"FXStreakScanner-{mine}"))      # exists for as long as we run
+        if ctypes.get_last_error() != 183:                           # ERROR_ALREADY_EXISTS
+            return False
+        kernel.CloseHandle(mutex)
+        window, kind = None, ctypes.create_unicode_buffer(32)
+        while window := user.FindWindowExW(None, wintypes.HWND(window), None, TITLE):
+            user.GetClassNameW(wintypes.HWND(window), kind, 32)
+            if user.IsWindowVisible(wintypes.HWND(window)) and kind.value != "CabinetWClass":     # not an open folder of that name
+                if user.IsIconic(wintypes.HWND(window)):
+                    user.ShowWindow(wintypes.HWND(window), 9)        # SW_RESTORE
+                user.SetForegroundWindow(wintypes.HWND(window))
+                return True
+        time.sleep(.2)                                               # it is just starting, or just closing
+    return False
 
 
 def has_webview2():

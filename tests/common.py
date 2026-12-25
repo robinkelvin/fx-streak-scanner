@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 import zlib
 from unittest import mock
@@ -86,6 +87,9 @@ class Answers(http.server.BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         q, symbol = dict(urllib.parse.parse_qsl(url.query)), urllib.parse.unquote(url.path.split("/")[-1])
         self.server.asked.append((symbol, q["interval"], q.get("range", "all")))
+        if symbol in self.server.stuck:
+            self.server.stuck.discard(symbol)
+            return time.sleep(4)                              # not a word
         mode, code = "broken" if symbol in self.server.unknown else self.server.mode, 200
         body = self.server.reply(symbol, q["interval"], q.get("range"))
         if mode in ("limited", "broken"):
@@ -108,19 +112,19 @@ class Answers(http.server.BaseHTTPRequestHandler):
 
 
 class Yahoo(http.server.ThreadingHTTPServer):
-    """mode: "ok", or how to misbehave (see Answers). unknown: symbols that never work.
-    asked: every request so far. connections: how many were opened."""
+    """mode: "ok", or how to misbehave (see Answers). unknown: symbols that never work. stuck: symbols
+    whose next request gets no answer. asked: every request so far. connections: how many were opened."""
     daemon_threads, request_queue_size = True, 64
 
     def __init__(self, now=None):
         super().__init__(("127.0.0.1", 0), Answers)
-        self.mode, self.unknown, self.asked, self.connections = "ok", set(), [], 0
+        self.mode, self.unknown, self.stuck, self.asked, self.connections = "ok", set(), set(), [], 0
         self.now = int((now or dt.datetime.now(dt.timezone.utc)).timestamp())
         threading.Thread(target=self.serve_forever, daemon=True).start()
         self.plug_in()
 
     def plug_in(self):
-        market._connect = lambda: http.client.HTTPConnection("127.0.0.1", self.server_address[1], timeout=5)
+        market._connect = lambda: http.client.HTTPConnection("127.0.0.1", self.server_address[1], timeout=market.PATIENCE)
         market._quiet_until = 0
         self.unplug()
 

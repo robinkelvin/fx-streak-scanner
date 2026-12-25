@@ -1,5 +1,5 @@
 {
-  "_comment": "Auto-generated pair list = every currency pair Yahoo serves weekly data for (currencies only). Edit freely. Restart the app after editing.",
+  "_comment": "Auto-generated pair list = every currency pair Yahoo serves weekly data for (currencies only). Edit freely, the next refresh uses it.",
   "auto_update": true,
   "update_repo": "robinkelvin/fx-streak-scanner",
   "pairs": [
