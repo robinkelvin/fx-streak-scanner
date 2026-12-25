@@ -1,7 +1,7 @@
 # build outputs
 /dist/
 /build/
-/FXStreakScanner.spec
+/KKBlue.spec
 
 # bundled Python runtime (fetched per-platform at build/first-run)
 /runtime/

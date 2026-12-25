@@ -43,7 +43,7 @@ def _default_data_dir():
             base = os.path.expanduser("~/Library/Application Support")
         else:
             base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-        return os.path.join(base, "FXStreakScanner")
+        return os.path.join(base, "FXStreakScanner")                 # the app's first name: this is where people have their files
     return os.path.normpath(os.path.join(APP_DIR, os.pardir, "data"))
 
 

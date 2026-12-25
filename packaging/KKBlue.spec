@@ -2,10 +2,10 @@
 # Builds the desktop app with PyInstaller. Run it from the top folder:
 #
 #   pip install --require-hashes -r packaging/requirements-macos.txt      (or -windows)
-#   pyinstaller --noconfirm packaging/FXStreakScanner.spec
+#   pyinstaller --noconfirm packaging/KKBlue.spec
 #
-#   Windows -> dist/FXStreakScanner/FXStreakScanner.exe      (windows/installer.iss makes the setup file)
-#   macOS   -> dist/FX Streak Scanner.app
+#   Windows -> dist/KKBlue/KKBlue.exe      (windows/installer.iss makes the setup file)
+#   macOS   -> dist/KKBlue.app
 #
 # What pywebview and certifi need besides their code is added by the hooks they come with.
 
@@ -13,7 +13,7 @@ import os
 import sys
 
 APP = os.path.join(SPECPATH, os.pardir, "app")
-NAME = "FX Streak Scanner"
+NAME = "KKBlue"
 with open(os.path.join(APP, "version.txt"), encoding="utf-8") as f:
     VERSION = f.read().strip()
 
@@ -25,14 +25,14 @@ a = Analysis(
            (os.path.join(APP, "version.txt"), ".")],
     excludes=["tkinter", "unittest", "pydoc", "doctest", "pdb", "sqlite3", "setuptools", "pkg_resources"],
 )
-exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="FXStreakScanner", console=False)
-folder = COLLECT(exe, a.binaries, a.datas, name="FXStreakScanner")
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name=NAME, console=False)
+folder = COLLECT(exe, a.binaries, a.datas, name=NAME)
 
 if sys.platform == "darwin":
     BUNDLE(
         folder,
         name=NAME + ".app",
-        bundle_identifier="com.fxstreak.scanner",
+        bundle_identifier="com.fxstreak.scanner",               # the same as in version 2
         version=VERSION,
         info_plist={
             "CFBundleName": NAME,

@@ -102,7 +102,7 @@ class Update(unittest.TestCase):
     data = b"MZ pretend installer" * 9000
 
     def release(self, **asset):
-        name = "FXStreakScanner-Setup-99.0.0.exe"
+        name = "KKBlue-Setup-99.0.0.exe"
         good = {"name": name, "size": len(self.data), "digest": "sha256:" + hashlib.sha256(self.data).hexdigest(),
                 "browser_download_url": f"https://github.com/robinkelvin/fx-streak-scanner/releases/download/v99.0.0/{name}"}
         return {"tag_name": "v99.0.0", "assets": [{"name": "other.exe"}, {**good, **asset}]}
@@ -112,10 +112,12 @@ class Update(unittest.TestCase):
             return selfupdate.download("robinkelvin/fx-streak-scanner", release)
 
     def test_the_right_file_is_kept(self):
-        path = self.download(self.release())
-        with open(path, "rb") as f:
-            self.assertEqual(f.read(), self.data)
-        os.remove(path), os.rmdir(os.path.dirname(path))
+        renamed = "https://github.com/robinkelvin/new-name/releases/download/v99.0.0/KKBlue-Setup-99.0.0.exe"       # GitHub forwards from the old one
+        for release in (self.release(), self.release(browser_download_url=renamed)):
+            path = self.download(release)
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(), self.data)
+            os.remove(path), os.rmdir(os.path.dirname(path))
 
     def test_anything_else_is_thrown_away(self):
         made, real = [], selfupdate.tempfile.mkdtemp
@@ -124,7 +126,9 @@ class Update(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "damaged"):
                     self.download(self.release(), sent)
             for wrong in (dict(digest=None), dict(digest="md5:" + "0" * 32), dict(digest="sha256:0"), dict(size=0), dict(size=10**10), dict(name="Setup.exe"),
-                          dict(browser_download_url="https://github.com/someone/else/releases/download/v99.0.0/x.exe"), dict(browser_download_url="http://github.com/robinkelvin/fx-streak-scanner/releases/download/x.exe")):
+                          dict(browser_download_url="https://github.com/someone/else/releases/download/v99.0.0/x.exe"),
+                          dict(browser_download_url="https://github.com/robinkelvin-2/fx-streak-scanner/releases/download/v99.0.0/x.exe"),
+                          dict(browser_download_url="https://github.com.robinkelvin.example/robinkelvin/x.exe"), dict(browser_download_url="http://github.com/robinkelvin/fx-streak-scanner/releases/download/x.exe")):
                 with self.assertRaises(ValueError, msg=wrong):
                     self.download(self.release(**wrong))
         self.assertEqual([p for p in made if os.path.exists(p)], [])

@@ -1,7 +1,7 @@
 """Installs and starts what users download, and looks at it from the outside: does the window open and fill, how
 long does it take, how much memory and processor time does it use, who can talk to it, does it close at once?
 
-    python tests/app_test.py            after building (see packaging/FXStreakScanner.spec); about a minute"""
+    python tests/app_test.py            after building (see packaging/KKBlue.spec); about a minute"""
 
 import glob
 import http.client
@@ -21,7 +21,7 @@ import scanner
 import window_test as window
 
 WINDOWS, CI = sys.platform == "win32", bool(os.environ.get("CI"))
-TITLE, VERSION = "FX Streak Scanner", paths.version()
+TITLE, VERSION = "KKBlue", paths.version()
 check, failed = window.check, window.failed
 
 
@@ -151,7 +151,7 @@ def size(folder):
 
 # ---------------------------------------------------------------- the test
 
-SETUP = os.path.join(ROOT, "dist", f"FXStreakScanner-Setup-{VERSION}.exe")
+SETUP = os.path.join(ROOT, "dist", f"KKBlue-Setup-{VERSION}.exe")
 QUIET = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER"]
 
 
@@ -160,15 +160,15 @@ def install(folder):
     if WINDOWS:
         start = time.time()
         code = subprocess.run([SETUP, *QUIET, f"/DIR={folder}"], timeout=120).returncode
-        program = os.path.join(folder, "FXStreakScanner.exe")
-        check("the installer works", code == 0 and os.path.exists(program), f"{os.path.getsize(SETUP) / 1e6:.0f} MB, installed {size(folder)} in {time.time() - start:.0f} s")
+        program = os.path.join(folder, "KKBlue.exe")
+        check("the installer works", code == 0 and os.path.exists(program) and not os.path.exists(os.path.join(folder, "FXStreakScanner.exe")), f"{os.path.getsize(SETUP) / 1e6:.0f} MB, installed {size(folder)} in {time.time() - start:.0f} s")
         return program
-    pack = os.path.join(ROOT, "dist", f"FXStreakScanner-macos-{VERSION}.zip")
+    pack = os.path.join(ROOT, "dist", f"KKBlue-macos-{VERSION}.zip")
     subprocess.run(["ditto", "-x", "-k", pack, folder], check=True)
     app = os.path.join(folder, TITLE + ".app")
     signed = subprocess.run(["codesign", "--verify", "--deep", "--strict", app], capture_output=True, text=True)
     check("the download can be unpacked, and its seal is intact", signed.returncode == 0, f"{os.path.getsize(pack) / 1e6:.0f} MB, unpacked {size(app)}", signed.stderr.strip())
-    return os.path.join(app, "Contents", "MacOS", "FXStreakScanner")
+    return os.path.join(app, "Contents", "MacOS", "KKBlue")
 
 
 def prepared(program):
@@ -241,6 +241,14 @@ def online(program):
         shutil.rmtree(data, ignore_errors=True)
 
 
+def uninstall(folder):
+    subprocess.run([glob.glob(os.path.join(folder, "unins*.exe"))[0], *QUIET[:3]], timeout=60)
+    end = time.time() + 20
+    while os.path.exists(folder) and time.time() < end:
+        time.sleep(.2)
+    return not os.path.exists(folder) and (not CI or os.path.exists(os.path.join(home(), "config.json")))
+
+
 def only_windows(program, folder):
     """Update, missing WebView2, uninstall"""
     old = os.path.join(folder, "_internal", "left-over.txt")
@@ -261,17 +269,19 @@ def only_windows(program, folder):
     print("       ", windows(app.run.pid))
     check("without WebView2 it opens in the browser and explains why", told and any(t == TITLE for _, t, _ in windows(app.run.pid)), app.close())
 
-    subprocess.run([glob.glob(os.path.join(folder, "unins*.exe"))[0], *QUIET[:3]], timeout=60)
-    end = time.time() + 20
-    while os.path.exists(program) and time.time() < end:
-        time.sleep(.2)
-    check("uninstalling removes the program and keeps the trader's files", not os.path.exists(program) and (not CI or os.path.exists(os.path.join(home(), "config.json"))),
-          os.listdir(folder) if os.path.exists(folder) else "folder gone")
+    check("uninstalling removes the program and keeps the trader's files", uninstall(folder), os.listdir(folder) if os.path.exists(folder) else "folder gone")
+
+
+def shortcuts():
+    """The app's shortcuts on the desktop and in the Start menu, under its new or its old name"""
+    places = os.path.join(os.environ["USERPROFILE"], "Desktop"), os.path.join(os.environ["APPDATA"], r"Microsoft\Windows\Start Menu\Programs")
+    links = [os.path.relpath(p, os.path.dirname(place)) for place in places for p in glob.glob(os.path.join(place, "**", "*.lnk"), recursive=True)]
+    return sorted(p for p in links if re.search("KKBlue|FX Streak Scanner", p))
 
 
 def from_public_version():
     """What people with version 2.0.3 do: they press Update, and their app starts this installer while it is still open.
-    Uses the normal folders, so only for the test machines."""
+    That version was called FX Streak Scanner. Uses the normal folders, so only for the test machines."""
     import winreg
 
     import selfupdate
@@ -280,10 +290,11 @@ def from_public_version():
         "name": name, "size": 12980127, "digest": "sha256:18e811a6c34577711003db983f616a574bc2d0abaf0d6f3580a2186b5e097cbe",
         "browser_download_url": f"https://github.com/{repo}/releases/download/v2.0.3/{name}"}]})
     shutil.rmtree(home())
-    subprocess.run([public, *QUIET], timeout=120, check=True)
+    subprocess.run([public, *QUIET, "/TASKS=desktopicon,startup"], timeout=120, check=True)
     folder, config = os.path.join(os.environ["LOCALAPPDATA"], "Programs", "FXStreakScanner"), os.path.join(home(), "config.json")
-    program, diary = os.path.join(folder, "FXStreakScanner.exe"), os.path.join(tempfile.gettempdir(), "update.log")
-    old = App(program, None, online=True)
+    program, first_name, diary = os.path.join(folder, "KKBlue.exe"), os.path.join(folder, "FXStreakScanner.exe"), os.path.join(tempfile.gettempdir(), "update.log")
+    links = shortcuts()
+    old = App(first_name, None, online=True)
     old.until(lambda: windows(old.run.pid) and os.path.exists(config), 60)
     print("        open:", [t for _, t, _ in windows(old.run.pid)])
     time.sleep(2)
@@ -303,14 +314,19 @@ def from_public_version():
     check("updating the public 2.0.3 while it is open works and keeps the settings",
           code == 0 and closed and ready and f"version {VERSION} started" in app.log() and len(entries) == 1 and (pairs == 3 or "limited" in app.log()),
           f"code {code} after {took:.0f} s, old one closed: {closed}, new one ready after {ready} s with {pairs} pairs, {len(entries)} entry to uninstall", app.log().splitlines())
+    app.close()
+    check("the shortcuts have the new name, and only that", len(links) == 4 and shortcuts() == sorted(p.replace("FX Streak Scanner", "KKBlue") for p in links), links, shortcuts())
+    app = App(first_name, None, online=True)
+    check("whoever pinned the old name gets the new version", app.until(lambda: "page ready" in app.log() or "scan failed" in app.log(), 60) and f"version {VERSION} started" in app.log())
+    app.close()
+    check("uninstalling after that leaves nothing but the trader's files", uninstall(folder) and not shortcuts(), os.listdir(folder) if os.path.exists(folder) else "folder gone", shortcuts())
     if failed:
         with open(diary, encoding="utf-8", errors="replace") as f:
-            print("        installer:", "        installer: ".join(x for x in f if re.search("clos|use|error|fail|restart|exit", x, re.I)))
-    app.close()
+            print("        installer:", "        installer: ".join(x for x in f if re.search("clos|use|error|fail|restart|exit|delet", x, re.I)))
 
 
 if __name__ == "__main__":
-    began, place = time.time(), os.path.join(tempfile.mkdtemp(prefix="fxs-app-"), "FX Streak Scanner")
+    began, place = time.time(), os.path.join(tempfile.mkdtemp(prefix="fxs-app-"), "KK Blue")
     if window.SHOTS:
         os.makedirs(window.SHOTS, exist_ok=True)
     try:

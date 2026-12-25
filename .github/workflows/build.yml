@@ -19,8 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows, os: windows-latest, file: 'dist/FXStreakScanner-Setup-*.exe' }
-          - { name: macos, os: macos-latest, file: 'dist/FXStreakScanner-macos-*.zip' }
+          - { name: windows, os: windows-latest, file: 'dist/KKBlue-Setup-*.exe' }
+          - { name: macos, os: macos-latest, file: 'dist/KKBlue-macos-*.zip' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     defaults:
@@ -45,14 +45,14 @@ jobs:
 
       - name: Build the app
         if: ${{ !cancelled() }}                       # one failure must not hide the next one
-        run: python -m PyInstaller --noconfirm --log-level WARN packaging/FXStreakScanner.spec
+        run: python -m PyInstaller --noconfirm --log-level WARN packaging/KKBlue.spec
       - name: Make the installer
         if: ${{ !cancelled() && matrix.name == 'windows' }}
         shell: pwsh
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVer=$(Get-Content app\version.txt)" windows\installer.iss'
       - name: Zip the app
         if: ${{ !cancelled() && matrix.name == 'macos' }}
-        run: ditto -c -k --keepParent "dist/FX Streak Scanner.app" "dist/FXStreakScanner-macos-$(cat app/version.txt).zip"
+        run: ditto -c -k --keepParent "dist/KKBlue.app" "dist/KKBlue-macos-$(cat app/version.txt).zip"
       - name: Install and start what users will download
         if: ${{ !cancelled() }}
         run: python tests/app_test.py pictures
@@ -66,7 +66,7 @@ jobs:
         run: |
           $scan = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
           & $scan -SignatureUpdate | Select-Object -Last 2
-          & $scan -Scan -ScanType 3 -DisableRemediation -File (Resolve-Path dist\FXStreakScanner-Setup-*.exe)
+          & $scan -Scan -ScanType 3 -DisableRemediation -File (Resolve-Path dist\KKBlue-Setup-*.exe)
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

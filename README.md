@@ -1,11 +1,12 @@
-# FX Streak Scanner
+# KKBlue
 
 A desktop app for weekly FX traders. It ranks currency pairs by how likely they are to reverse on
 the weekly chart, based on how often similar setups turned back since 2001. English and 中文.
+Up to version 2 it was called FX Streak Scanner.
 
 > ⬇️ **Download:** [latest release](https://github.com/robinkelvin/fx-streak-scanner/releases/latest)
 > — one installer, nothing else to set up. &nbsp; 📄 **Guide (PDF):**
-> [docs/FX-Streak-Scanner-Install-Guide.pdf](docs/FX-Streak-Scanner-Install-Guide.pdf)
+> [docs/KKBlue-Install-Guide.pdf](docs/KKBlue-Install-Guide.pdf)
 
 - **This week**: a numbered list, best reversal chance first, with the reasons for each rating.
 - **Chart**: weekly, daily and 4-hour candles that zoom and scroll like TradingView, with the 20-week
@@ -27,20 +28,19 @@ the weekly chart, based on how often similar setups turned back since 2001. Engl
 Grab the file for your OS from the **[latest release](https://github.com/robinkelvin/fx-streak-scanner/releases/latest)**:
 
 ### Windows
-1. Download **`FXStreakScanner-Setup-<ver>.exe`**.
+1. Download **`KKBlue-Setup-<ver>.exe`**.
 2. Run it. It installs per-user (no admin) and adds Start-Menu/desktop shortcuts, with an
    optional **"start at login"** checkbox so it runs quietly on your always-on laptop.
-3. Launch **FX Streak Scanner** — the app window opens and loads the scan.
+3. Launch **KKBlue** — the app window opens and loads the scan.
 
 > Windows SmartScreen may warn about an unknown publisher (the app isn't code-signed).
 > Click **More info → Run anyway**.
 
 ### macOS
-1. Download **`FXStreakScanner-macos-<ver>.zip`**, unzip it, drag **FX Streak Scanner.app**
-   to **Applications**.
+1. Download **`KKBlue-macos-<ver>.zip`**, unzip it, drag **KKBlue.app** to **Applications**.
 2. Double-click it; macOS says it "could not verify… is free of malware" — click **Done**.
 3. Open **System Settings → Privacy & Security**, scroll to the bottom, click **Open Anyway**
-   next to "FX Streak Scanner.app was blocked", and confirm. One-time step (the app isn't
+   next to "KKBlue.app was blocked", and confirm. One-time step (the app isn't
    signed with a paid Apple certificate); after it, open it normally.
 
 > On older macOS the right-click → **Open** → **Open** shortcut also works; on macOS Sequoia
@@ -48,12 +48,16 @@ Grab the file for your OS from the **[latest release](https://github.com/robinke
 
 Your settings and scan history live in a per-user folder
 (`%LOCALAPPDATA%\FXStreakScanner` on Windows, `~/Library/Application Support/FXStreakScanner`
-on macOS), so **updates and reinstalls never touch your config**.
+on macOS), so **updates and reinstalls never touch your config**. The folder still has the app's
+first name, so that nobody loses their files.
 
 ### In-app updates
 The app checks GitHub for a newer release on launch. When one exists, the sidebar shows
 **Update to X** — click it and the app downloads and runs the new installer (on macOS it
 opens the download page). Turn it off with `"auto_update": false` in your `config.json`.
+
+Coming from version 2, called FX Streak Scanner? On Windows the update replaces it. On a Mac, delete
+the old **FX Streak Scanner.app** once **KKBlue.app** is in Applications. Your settings are kept.
 
 ---
 
@@ -163,7 +167,7 @@ installers for every push. `packaging/lock.py` updates the list of packages and 
 ### Releases (CI)
 
 Push a version tag. GitHub Actions tests and builds everything again, then publishes the Windows
-installer and the macOS zip as a release:
+installer and the macOS zip as a release. What is new goes into `docs/releases/v3.0.1.md`.
 
 ```bash
 echo -n 3.0.1 > app/version.txt     # and commit it

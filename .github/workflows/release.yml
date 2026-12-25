@@ -1,7 +1,11 @@
 name: release
 
 # Push a version tag (v3.0.0) to publish a release. It only happens if the tag matches
-# app/version.txt and everything in build.yml passes on both systems.
+# app/version.txt and everything in build.yml passes on both systems. What is new goes into
+# docs/releases/v3.0.0.md.
+#
+# Up to version 2 the app was called FX Streak Scanner, and its Update button looks for the
+# installer under that name. So the installer is published under both names.
 
 on:
   push:
@@ -33,5 +37,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          test "$TAG" = "v$(cat app/version.txt)"
-          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+          version=$(cat app/version.txt)
+          test "$TAG" = "v$version"
+          cp "files/KKBlue-Setup-$version.exe" "files/FXStreakScanner-Setup-$version.exe"
+          touch notes.md
+          if [ -f "docs/releases/$TAG.md" ]; then cp "docs/releases/$TAG.md" notes.md; fi
+          gh release create "$TAG" files/KKBlue-* "files/FXStreakScanner-Setup-$version.exe#Same installer under the old name, for the Update button of version 2" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "KKBlue $TAG" --notes-file notes.md --generate-notes

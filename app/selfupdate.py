@@ -17,13 +17,13 @@ import scanner
 
 LATEST = "https://api.github.com/repos/{repo}/releases/latest"
 PAGE = "https://github.com/{repo}/releases/latest"
-FILES = "https://github.com/{repo}/releases/download/"
-SETUP = "FXStreakScanner-Setup-{version}.exe"
+FILES = "https://github.com/{owner}/"                    # any repository of the same owner: this one may get a new name
+SETUP = "KKBlue-Setup-{version}.exe"
 BIGGEST = 200_000_000                                   # bytes
 
 
 def _open(url, timeout):
-    req = urllib.request.Request(url, headers={"User-Agent": "fx-streak-scanner"})
+    req = urllib.request.Request(url, headers={"User-Agent": "KKBlue"})
     return urllib.request.urlopen(req, timeout=timeout, context=netssl.make_context())
 
 
@@ -59,14 +59,14 @@ def install():
 
 
 def download(repo, release):
-    """Fetch the installer into a new private folder. It must come from this repository's
-    releases and have the size and the SHA-256 checksum that GitHub lists for it."""
+    """Fetch the installer into a new private folder. It must come from the same owner on
+    GitHub and have the size and the SHA-256 checksum that GitHub lists for it."""
     name = SETUP.format(version=release["tag_name"].lstrip("v"))
     asset = next((a for a in release["assets"] if a["name"] == name), None)
     if not asset:
         raise ValueError(f"the release has no {name}")
     want = re.fullmatch(r"sha256:([0-9a-f]{64})", asset.get("digest") or "")
-    if not want or not asset["browser_download_url"].startswith(FILES.format(repo=repo)) or not 0 < asset["size"] < BIGGEST:
+    if not want or not asset["browser_download_url"].startswith(FILES.format(owner=repo.split("/")[0])) or not 0 < asset["size"] < BIGGEST:
         raise ValueError("the release does not look right")
     folder = tempfile.mkdtemp(prefix="fxs-update-")
     try:

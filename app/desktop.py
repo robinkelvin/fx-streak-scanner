@@ -13,7 +13,7 @@ import webview
 import paths
 import server
 
-TITLE = "FX Streak Scanner"
+TITLE = "KKBlue"
 NO_WEBVIEW2 = """The app has opened in your web browser, because Microsoft Edge WebView2 is missing on this computer.
 Keep this message open while you use the app. OK closes the app.
 For the normal window, install the free WebView2 Runtime from developer.microsoft.com/microsoft-edge/webview2
@@ -34,7 +34,7 @@ def open_already():
     kernel.CreateMutexW.restype = user.FindWindowExW.restype = wintypes.HANDLE
     mine = hashlib.sha256(f"{paths.DATA_DIR}|{paths.version()}".encode()).hexdigest()[:16]
     for _ in range(150):
-        mutex = wintypes.HANDLE(kernel.CreateMutexW(None, False, f"FXStreakScanner-{mine}"))      # exists for as long as we run
+        mutex = wintypes.HANDLE(kernel.CreateMutexW(None, False, f"KKBlue-{mine}"))      # exists for as long as we run
         if ctypes.get_last_error() != 183:                           # ERROR_ALREADY_EXISTS
             return False
         kernel.CloseHandle(mutex)

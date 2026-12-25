@@ -300,7 +300,7 @@ def leave():
 
 def main():
     port = start_background()
-    print(f"FX Streak Scanner v{paths.version()} -> http://localhost:{port}/?key={KEY}   (Ctrl-C to stop)")
+    print(f"KKBlue v{paths.version()} -> http://localhost:{port}/?key={KEY}   (Ctrl-C to stop)")
     try:
         threading.Event().wait()
     except KeyboardInterrupt:
