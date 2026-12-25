@@ -214,6 +214,7 @@ def offline(program):
     data = tempfile.mkdtemp(prefix="fxs-offline-")
     app = App(program, data)
     told = app.until(lambda: "offline" in app.log(), 60)
+    app.until(lambda: windows(app.run.pid), 30)              # on a slow computer the window comes later than the message
     time.sleep(1)
     check("without internet it says so and stays open", told and windows(app.run.pid) and app.run.poll() is None and "page error" not in app.log(), f"after {told} s", app.log().splitlines())
     check("and still closes at once", *app.close())
